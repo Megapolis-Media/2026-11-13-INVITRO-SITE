@@ -1,0 +1,1 @@
+ALTER TABLE `broadcast_posts` ADD `agglomeration` text DEFAULT '' NOT NULL;

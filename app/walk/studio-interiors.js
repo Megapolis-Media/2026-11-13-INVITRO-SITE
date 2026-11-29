@@ -22,7 +22,7 @@ export function dressTelecentre({world,box,sphere,cyl,rod,group,panel,mat,mesh,c
  for(const z of [18.4,4.8,-8.2])festoon([-3.8,z],[3.8,z],3.85);
  // A small gallery of programme posters, each framed as a working studio artefact.
  for(const [side,z,id,title] of [[-1,23.5,'radio','СТОЛ ЗАКАЗОВ'],[1,23.5,'postoffice','УТРЕННЯЯ ПОЧТА'],[-1,15.9,'yak','ПОЛЕ ЧУДЕС'],[1,15.9,'pelsh','УГАДАЙ МЕЛОДИЮ']]){
-  const g=group(side*3.75,0,z,side<0?Math.PI/2:-Math.PI/2);box(0,2.25,0,2.45,2.25,.09,navy,g,.04);art('/studio-icons/'+id+'.webp',0,2.56,.055,1.45,1.45,g);panel([title,'ТЕЛЕЦЕНТР / INVITRO'],0,1.65,.061,2.25,.48,{parent:g,bg:navy,color:cream});rod([-.8,3.47,.10],[.8,3.47,.10],.016,metal,g);box(0,3.42,.22,1.8,.035,.16,luminous(amber),g);}
+  const g=group(side*3.75,0,z,side<0?Math.PI/2:-Math.PI/2);box(0,2.25,0,2.45,2.25,.09,navy,g,.04);art('/studio-icons/'+id+'.webp',0,2.56,.055,1.45,1.45,g);panel([title,'ТЕЛЕЦЕНТР / ИНВИТРО'],0,1.65,.061,2.25,.48,{parent:g,bg:navy,color:cream});rod([-.8,3.47,.10],[.8,3.47,.10],.016,metal,g);box(0,3.42,.22,1.8,.035,.16,luminous(amber),g);}
  // Welcome lounge: upholstered bench, scripts, coffee and a running order.
  const lounge=group(3.19,0,12.7,-Math.PI/2);box(0,.42,0,1.9,.28,.64,mat(teal,0,.98),lounge,.13);box(0,.8,-.25,1.9,.64,.18,mat(teal,0,.98),lounge,.09);for(const x of [-.8,.8])rod([x,.07,-.2],[x,.31,.22],.035,metal,lounge);for(const x of [-.52,.05,.60])box(x,.63,-.08,.5,.09,.47,mat('#164b55',0,.98),lounge,.07);
  cyl(2.9,.43,10.8,.42,.065,mat(wood,0,.6));cyl(2.9,.21,10.8,.035,.42,metal);cyl(2.9,.58,10.8,.072,.23,cream);box(2.71,.48,10.9,.22,.016,.33,navy,world,.008);panel(['ЭФИР','23 / 12'],2.71,.491,10.9,.19,.28,{bg:cream,color:navy}).mesh.rotation.x=-Math.PI/2;

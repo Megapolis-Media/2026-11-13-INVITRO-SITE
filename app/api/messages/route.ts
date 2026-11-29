@@ -9,9 +9,11 @@ export async function POST(req:Request){
   const f=await req.formData(),get=(key:string)=>String(f.get(key)||'').trim();
   const id=get('id'),kind=get('kind'),recipient=get('recipient'),email=get('email').toLowerCase(),body=get('body'),template=get('template'),track=get('track');
   let user:string|null=null;try{user=await identity(req)}catch(e){if((e as any).status!==401)throw e}
-  const owner=user?await account(user):null,name=owner?owner.name:get('name'),position=owner?owner.agglomeration:get('position');
+  const owner=user?await account(user):null,name=owner?owner.name:get('name'),position=owner?(kind==='postcard'?owner.agglomeration:owner.position):get('position');
+  const agglomeration=kind==='greeting'?get('agglomeration'):'';
   if(!/^[a-f0-9-]{36}$/.test(id)||!['greeting','postcard'].includes(kind))throw fail('Обновите форму и попробуйте ещё раз.');
   if(name.length<2||name.length>120||position.length>120||recipient.length<2||recipient.length>150||body.length>2000||track.length>200)throw fail('Проверьте имя, получателя и длину сообщения.');
+  if(kind==='greeting'&&f.has('agglomeration')&&(agglomeration.length<2||agglomeration.length>120))throw fail('Проверьте название агломерации.');
   if(f.get('consent')!=='true')throw fail('Разрешите передать поздравление редактору эфира.');
   const file=f.get('file'),attachment=file instanceof File&&file.size>0?file:null,type=attachment?.type.split(';')[0];
   if(!body&&!attachment)throw fail('Добавьте текст или голосовое сообщение.');
@@ -21,7 +23,7 @@ export async function POST(req:Request){
   const existing=await d.prepare('SELECT state,delivery,ip,user FROM broadcast_posts WHERE id=?').bind(id).first<any>();
   if(existing){if(user?existing.user!==user:existing.user||existing.ip!==ip)throw fail('Создайте новое поздравление.',409);if(existing.state!=='saved')throw fail('Сообщение ещё сохраняется. Повторите через минуту.',409);return Response.json({saved:true,id,delivery:existing.delivery==='sending'?'queued':existing.delivery},{headers:{'Cache-Control':'no-store'}})}
   // The rate limit and reservation are one statement, including concurrent requests.
-  const reserved=await d.prepare("INSERT INTO broadcast_posts(id,user,kind,sender_name,position,recipient,recipient_email,body,template,track,ip,state,delivery,created,attempted) SELECT ?,?,?,?,?,?,?,?,?,?,?,'saving',?,?,0 WHERE (SELECT COUNT(*) FROM broadcast_posts WHERE ((? IS NOT NULL AND user=?) OR (? IS NULL AND ip=?)) AND created>?)<5 RETURNING id").bind(id,user,kind,name,position,recipient,email,body,template,track,ip,kind==='postcard'?'queued':'editor',now,user,user,user,ip,now-3600000).first();
+  const reserved=await d.prepare("INSERT INTO broadcast_posts(id,user,kind,sender_name,position,agglomeration,recipient,recipient_email,body,template,track,ip,state,delivery,created,attempted) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,'saving',?,?,0 WHERE (SELECT COUNT(*) FROM broadcast_posts WHERE ((? IS NOT NULL AND user=?) OR (? IS NULL AND ip=?)) AND created>?)<5 RETURNING id").bind(id,user,kind,name,position,agglomeration,recipient,email,body,template,track,ip,kind==='postcard'?'queued':'editor',now,user,user,user,ip,now-3600000).first();
   if(!reserved)throw fail('Можно передать до пяти поздравлений в час. Попробуйте немного позже.',429);postId=id;
   let mediaId:string|null=null;
   const queries=[];

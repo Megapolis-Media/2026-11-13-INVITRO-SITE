@@ -75,17 +75,28 @@
  --stage-width:calc(100% - var(--kv-left) - var(--kv-right));--lane-gap:var(--ui-column-gap);
 }
 #telecenter .ny-header {padding-inline:var(--kv-left) var(--kv-right)}
+#telecenter .ny-site :is(.ny-brand,.ny-footer)>.brand-wordmark {
+ display:block;width:clamp(84px,9vw,138px);height:auto;margin:4px;flex:none;
+}
+#telecenter .ny-site:not(.without-hero) .ny-header .brand-wordmark {filter:brightness(0) invert(1)}
+@media(max-width:520px) {
+ #telecenter .ny-site:has(.solo-hero) {--kv-header:76px}
+ #telecenter .ny-site .ny-header {height:76px;flex-wrap:wrap;align-content:center;gap:0}
+ #telecenter .ny-site .ny-header nav {flex-basis:100%;justify-content:space-between;gap:4px}
+ #telecenter .ny-site .ny-header nav :is(a,button) {padding-inline:0}
+}
 #telecenter .ny-header nav {align-items:center;gap:clamp(12px,2vw,32px)}
-#telecenter .ny-header nav a {display:inline-flex;align-items:center;min-height:var(--ui-control);font:650 .9375rem/1.2 var(--ui-font)}
+#telecenter .ny-header nav :is(a,button) {display:inline-flex;align-items:center;min-height:var(--ui-control);font:650 clamp(.96875rem,1.35vw,1.0625rem)/1.2 var(--ui-font)}
 #telecenter .solo-hero .set-art,#telecenter #radio .ny-radio-object,#telecenter #promo .ny-promo-head {justify-self:end}
 #telecenter #radio .ny-section-heading,#telecenter #promo .promo-tv-stage {justify-self:start}
 #telecenter .ny-site .receiver-controls,#telecenter .ny-site .promo-tv-controls {
  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
  width:min(100%,34rem);max-width:100%;gap:var(--ui-gap);margin:0 auto;padding:0;
 }
+#telecenter .ny-site .receiver-controls:not(:has([aria-controls="orders"])) {grid-template-columns:repeat(2,minmax(0,1fr))}
 #telecenter :is(#radio,#promo) :is(.receiver-controls,.promo-tv-controls) [data-ui-action] {width:100%;padding-inline:8px}
 #telecenter #radio .receiver-status {min-height:24px;padding-block:4px 0;font:600 .8125rem/1.3 var(--ui-font)}
-#telecenter .ny-site :is(#games,#orders,#tickets,#winners,.ny-footer),
+#telecenter .ny-site :is(#games,#orders,#tickets,#ticket-count,#winners,.ny-footer),
 #telecenter .ny-site #promo:not(:has(.promo-tv-stage)) {
  width:100%;max-width:none;margin:0;padding:var(--ui-section) var(--kv-right) var(--ui-section) var(--kv-left);
  box-sizing:border-box;scroll-margin-top:16px;
@@ -94,9 +105,37 @@
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:var(--ui-column-gap);
  min-height:0;border:0;border-radius:0;box-shadow:none;
 }
+/* The pale lower edge of the hero continues through the radio and games. */
+#telecenter .ny-site .landing-content {
+ position:relative;isolation:isolate;
+ background:
+  radial-gradient(ellipse at 88% 24%,#83d8e84d,transparent 48%),
+  radial-gradient(ellipse at 7% 63%,#9fdfea60,transparent 52%),
+  linear-gradient(180deg,#e5f4f7 0%,#d3eef4 46%,#eaf7f9 83%,#e4f1f3 100%);
+}
+#telecenter .ny-site .landing-content::before {
+ content:"";position:absolute;z-index:-1;pointer-events:none;
+ top:clamp(50px,13%,260px);left:10%;width:min(76%,900px);aspect-ratio:1.35;
+ background:radial-gradient(ellipse,#ffffff78 0%,#c4f1f52e 44%,transparent 70%);
+}
+@media(prefers-reduced-motion:no-preference) {
+ #telecenter .ny-site[data-ball-motion="on"] .landing-content::before {
+  animation:landing-light-drift 17s ease-in-out infinite alternate;
+ }
+}
+@keyframes landing-light-drift {
+ from {transform:translate3d(-8%,0,0);opacity:.55}
+ to {transform:translate3d(12%,10%,0);opacity:1}
+}
+#telecenter .ny-site .landing-content :is(#tickets,#radio,#promo,#games,#ticket-count) {background:transparent}
+#telecenter #radio .ny-radio-object,#telecenter #promo .promo-tv-stage {width:min(100%,760px)}
+@media(min-width:601px) {
+ #telecenter .ny-site .receiver-rail #radio.ny-radio {grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+ #telecenter .ny-site #promo.ny-promo:has(.promo-tv-stage) {grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}
+}
 #telecenter .ny-site #orders {background:#dff1f4;color:var(--ui-ink)}
 #telecenter .ny-site #games {background:#f8fcfd}
-#telecenter .ny-site #tickets {background:#f3f9fa}
+#telecenter .ny-site :is(#tickets,#ticket-count) {background:#f3f9fa}
 #telecenter .ny-site :is(#games,#orders,#tickets,#winners) h2 {
  font-size:clamp(2rem,3.75vw,3.875rem);line-height:1;letter-spacing:-.045em;margin:0;
 }
@@ -127,10 +166,13 @@
 #telecenter #games .game-keyboard {display:flex;flex-wrap:wrap;gap:4px}
 #telecenter #games .game-console-footer {gap:var(--ui-gap);flex-wrap:wrap}
 #telecenter .ny-site .ny-request {padding:var(--ui-panel);background:var(--ui-paper);margin:0}
-/* Pair the request form with the artwork and keep the ticket and counter in a single band. */
+/* Pair the request form with the artwork. */
 #telecenter .ny-site #orders {
  grid-template-areas:"deck heading" "deck request";row-gap:14px;align-content:center;
 }
+#telecenter .ny-site #orders[hidden] {display:none}
+#telecenter #orders-title {scroll-margin-top:16px}
+#telecenter #orders .kv-order-deck>video {width:100%;height:100%;display:block;object-fit:cover}
 #telecenter #orders .orders-heading {grid-area:heading;align-self:end;min-width:0}
 #telecenter #orders .orders-heading p {margin:8px 0 0}
 #telecenter #orders .orders-art {grid-area:deck;display:grid;justify-items:start;gap:12px;min-width:0}
@@ -145,8 +187,8 @@
 }
 #telecenter #orders .ny-request form>:is(label:first-of-type,.ny-consent,button) {grid-column:1/-1}
 #telecenter .ny-site #tickets {
- grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);grid-template-areas:"count count" "print info";
- row-gap:clamp(18px,2.1vw,30px);padding-block:clamp(22px,2.5vw,38px);align-content:center;
+ grid-template-columns:minmax(0,1.4fr) minmax(0,.6fr);grid-template-areas:"print info";
+ padding-block:clamp(12px,1.5vw,24px) clamp(20px,2.5vw,38px);align-content:center;
 }
 #telecenter #tickets .ticket-info {grid-area:info;min-width:0;align-self:center;text-align:right}
 #telecenter #tickets .ticket-actions {display:flex;align-items:flex-start;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -156,29 +198,40 @@
 #telecenter #tickets .ticket-actions details p {max-width:40ch;margin:10px 0 0 auto;text-align:left;font:400 1rem/1.45 var(--ui-font)}
 #telecenter #tickets .ticket-print {grid-area:print;width:100%;min-width:0;margin:0;align-self:center}
 #telecenter #tickets .ticket-print figcaption {margin:0 0 7px;color:var(--ui-muted);font:650 .8125rem/1.25 var(--ui-font)}
-#telecenter #tickets .ticket-count {
- grid-area:count;justify-self:center;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:2px;
- width:min(100%,36rem);margin:0;padding:0;
+#telecenter .ny-site #ticket-count {padding-block:clamp(16px,2.5vw,36px)}
+@media(prefers-reduced-motion:no-preference) {
+ #telecenter .ny-site[data-ball-motion="on"] .ticket-cta:not(:hover,:focus-visible,:active) {
+  animation:ticket-cta-pulse 3s ease-out infinite;
+ }
 }
-#telecenter #tickets .registration-counter {width:100%;height:auto;min-height:0;aspect-ratio:2.72;margin:0;container-type:inline-size}
-#telecenter #tickets .ticket-score-preview {
+@keyframes ticket-cta-pulse {
+ 0%, 100% {box-shadow:0 0 0 0 rgb(255 101 11 / 0)}
+ 12% {box-shadow:0 0 0 2px rgb(255 101 11 / .42)}
+ 45% {box-shadow:0 0 0 10px rgb(255 101 11 / 0)}
+}
+#telecenter #ticket-count .ticket-count {
+ display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:2px;
+ width:min(100%,48rem);margin-inline:auto;padding:0;
+}
+#telecenter #ticket-count .registration-counter {width:100%;height:auto;min-height:0;aspect-ratio:2.72;margin:0;container-type:inline-size}
+#telecenter #ticket-count .ticket-score-preview {
  position:absolute;inset:0;display:flex;justify-content:center;align-items:center;color:var(--ui-ink);
 }
-#telecenter #tickets .registration-counter.is-ready .ticket-score-preview {display:none}
-#telecenter #tickets .ticket-score-preview img {width:32%;height:auto;margin-right:-5.5%;position:relative;z-index:1;filter:drop-shadow(0 3px 1px #00556425)}
-#telecenter #tickets .ticket-score-panel {
+#telecenter #ticket-count .registration-counter.is-ready .ticket-score-preview {display:none}
+#telecenter #ticket-count .ticket-score-preview img {width:32%;height:auto;margin-right:-5.5%;position:relative;z-index:1;filter:drop-shadow(0 3px 1px #00556425)}
+#telecenter #ticket-count .ticket-score-panel {
  display:grid;justify-items:center;gap:1.15cqw;width:62%;box-sizing:border-box;padding:1.7cqw 2.45cqw;
  background:linear-gradient(160deg,#fff,#e4eff0);border:.65cqw solid #90d3de;border-radius:2.2cqw;
  box-shadow:inset 0 1px 2px white,0 1cqw 1.3cqw #00556428;
 }
-#telecenter #tickets .ticket-score-panel>span {font:750 clamp(.625rem,2.4cqw,1rem)/1 var(--ui-font);text-transform:uppercase;letter-spacing:.045em}
-#telecenter #tickets .ticket-score-digits {display:flex;gap:.7cqw;width:100%}
-#telecenter #tickets .ticket-score-digits b {
+#telecenter #ticket-count .ticket-score-panel>span {font:750 clamp(.625rem,2.4cqw,1rem)/1 var(--ui-font);text-transform:uppercase;letter-spacing:.045em}
+#telecenter #ticket-count .ticket-score-digits {display:flex;gap:.7cqw;width:100%}
+#telecenter #ticket-count .ticket-score-digits b {
  flex:1;min-width:0;text-align:center;font:750 8cqw/1.23 var(--ui-font);font-variant-numeric:tabular-nums;color:#00778b;
  background:linear-gradient(to bottom,#fff 49%,#c0d5da 50%,#eff5f6 52%);border:1px solid #bdd6db;border-radius:.65cqw;
 }
-#telecenter #tickets .ticket-count-status {display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;text-align:center;color:var(--ui-muted);font:500 .8125rem/1.35 var(--ui-font)}
-#telecenter #tickets .ticket-count-status span:last-child {color:var(--ui-ink);font-weight:650}
+#telecenter #ticket-count .ticket-count-status {display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;text-align:center;color:var(--ui-muted);font:500 .8125rem/1.35 var(--ui-font)}
+#telecenter #ticket-count .ticket-count-status span:last-child {color:var(--ui-ink);font-weight:650}
 #telecenter .ny-site .ny-footer {
  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--ui-panel);min-height:0;
  padding-block:var(--ui-panel) calc(var(--ui-panel) + var(--kv-dock-reserve,80px) + env(safe-area-inset-bottom));
@@ -225,6 +278,7 @@
 #telecenter .format-review select[data-ui-action] {appearance:auto}
 @media(max-width:1199px) {
  #telecenter .ny-site :is(.receiver-controls,.promo-tv-controls) {width:max-content;grid-template-columns:repeat(3,var(--ui-control))}
+ #telecenter .ny-site .receiver-controls:not(:has([aria-controls="orders"])) {grid-template-columns:repeat(2,var(--ui-control))}
  #telecenter :is(#radio,#promo) :is(.receiver-controls,.promo-tv-controls) [data-ui-action] {position:relative;width:var(--ui-control);padding:0;gap:0}
  #telecenter :is(#radio,#promo) :is(.receiver-controls,.promo-tv-controls) button span {
   position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
@@ -238,16 +292,15 @@
  #telecenter #orders .orders-art {gap:8px}
  #telecenter #orders .orders-art button {justify-self:start}
  #telecenter .ny-site #tickets {
-  grid-template-columns:minmax(0,1fr);grid-template-areas:"count" "info" "print";gap:16px;
+  grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "print";gap:16px;
  }
- #telecenter #tickets .ticket-count {width:min(100%,30rem)}
+ #telecenter .ny-site #ticket-count {padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
  #telecenter #tickets .ticket-actions {margin-top:12px}
  #telecenter .ny-site .ny-footer {grid-template-columns:auto minmax(0,1fr);gap:16px}
  #telecenter .ny-footer .footer-contacts {grid-column:1/-1}
 }
 @media(max-width:650px) {
  #telecenter {--ui-control:44px;--ui-gap:6px;--ui-gutter:clamp(16px,5vw,28px);--ui-column-gap:clamp(10px,3vw,18px);--ui-panel-radius:20px}
- #telecenter .ny-header nav {display:none}
  #telecenter #games .studio-heading {align-items:stretch}
  #telecenter #games .studio-cards {grid-template-columns:minmax(0,1fr);gap:12px}
  #telecenter #games .studio-card {display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr)}
@@ -269,7 +322,7 @@
  #telecenter .ny-site .ny-dock>[data-ui-action] {
   width:100%;flex-direction:column;justify-content:center;gap:2px;padding:2px 6px;
  }
- #telecenter .ny-site .ny-dock>button span {font:650 .75rem/1.1 var(--ui-font)}
+ #telecenter .ny-site .ny-dock>[data-ui-action] span {font:650 .75rem/1.1 var(--ui-font)}
  #telecenter .ny-site .ny-dock .ui-short-label {display:block}
  #telecenter .ny-site .ny-dock .ui-full-label {display:none}
  #telecenter .ny-footer .footer-contacts [data-ui-action] {font-size:.875rem;padding-inline:10px}
@@ -290,8 +343,21 @@
 #telecenter .ny-site :is(h1,h2) {
  font-family:var(--iv-display);font-weight:900;font-style:italic;line-height:1.06;letter-spacing:-.025em;
 }
+#telecenter .ny-site :is(#home #kv-title,:is(#tickets,#radio,#promo,#games,#orders,#winners) h2) {text-transform:uppercase}
 #telecenter .ny-site .set-copy {container-type:inline-size}
-#telecenter #home #kv-title,#telecenter .ny-site .set-copy>h1 {font-size:clamp(17px,8.1cqi,68px);line-height:1.08}
+#telecenter #home #kv-title,#telecenter .ny-site .set-copy>h1 {font-size:clamp(25px,12.5cqi,105px);line-height:1.02}
+#telecenter #home .hero-title-wave {white-space:nowrap}
+@media(prefers-reduced-motion:no-preference) {
+ #telecenter #home .hero-title-wave>span {
+  display:inline-block;
+  animation:hero-title-wave 10s ease-in-out infinite;
+ }
+}
+@keyframes hero-title-wave {
+ 0%, 5%, 50%, 55%, 100% {color:inherit;transform:translateY(0)}
+ 2% {color:#ff6039;transform:translateY(-.14em)}
+ 52% {color:#30c7ef;transform:translateY(-.14em)}
+}
 #telecenter .ny-site :is(#games,#orders,#tickets,#winners) h2 {font-size:clamp(24px,2.85vw,50px)}
 #telecenter .ny-site :is(#radio,#promo) h2 {font-size:clamp(26px,3.25vw,58px)}
 #telecenter :is(button,input,select,textarea,option,summary,pre,code,kbd) {font-family:var(--iv-body)}
@@ -309,7 +375,7 @@
  #telecenter #radio .ny-section-heading {text-align:right}
  #telecenter #radio .ny-section-heading p {margin-inline-start:auto}
  #telecenter #radio .ny-radio-object,#telecenter #promo .promo-tv-stage {
-  grid-area:2/1;width:78%;max-width:none;
+  grid-area:2/1;width:100%;max-width:none;
  }
  #telecenter #radio .ny-radio-object {justify-self:start}
  #telecenter #promo .promo-tv-stage {justify-self:end}

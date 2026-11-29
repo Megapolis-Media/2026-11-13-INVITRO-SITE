@@ -1,4 +1,4 @@
-"""Exercise migration, either studio, ticket limits and concurrent issuance against actual SQL."""
+"""Exercise migration, both studios, ticket limits and concurrent issuance against actual SQL."""
 import concurrent.futures
 import json
 from pathlib import Path
@@ -33,13 +33,15 @@ if __name__ == '__main__':
         db_path = tmp+'/lottery.db'
         db = sqlite3.connect(db_path)
         migrations = sorted((root / 'drizzle').glob('*.sql'))
-        for f in migrations[:-1]:
+        completion_migration = next(i for i, f in enumerate(migrations) if f.name == '0006_game_completions.sql')
+        for f in migrations[:completion_migration]:
             db.executescript(f.read_text())
         person(db, 'legacy')
         db.execute("INSERT INTO achievements VALUES('a','legacy','yak:w11',10,0)")
         db.execute("INSERT INTO achievements VALUES('b','legacy','yak',90,0)")
         db.execute("INSERT INTO game_rounds(id,user,game,question,solved,created,expires) VALUES('r','legacy','yak','w12',1,0,1)")
-        db.executescript(migrations[-1].read_text())
+        for f in migrations[completion_migration:]:
+            db.executescript(f.read_text())
         assert db.execute('SELECT COUNT(*) FROM game_completions').fetchone()[0] == 2
         db.execute('INSERT INTO lottery_settings VALUES(1,1,13,0)')
         for user in ('legacy', 'music', 'mixed', 'empty'):
@@ -47,7 +49,7 @@ if __name__ == '__main__':
                 person(db, user)
             issue(db, user, 'registration')
         issue(db,'legacy')
-        assert count(db,'legacy') == 2
+        assert count(db,'legacy') == 1
         solve(db,'mixed','yak','w11')
         solve(db,'mixed','pelsh','m02')
         solve(db,'mixed','yak','retired')
@@ -57,6 +59,12 @@ if __name__ == '__main__':
         assert count(db,'empty') == 1
         for question in required['pelsh']:
             solve(db,'music','pelsh',question)
+        issue(db,'music')
+        assert count(db,'music') == 1
+        issue(db,'music', bank={'yak': [], 'pelsh': required['pelsh']})
+        assert count(db,'music') == 1
+        for question in required['yak']:
+            solve(db,'music','yak',question)
         db.commit()
 
         def claim(_):
@@ -68,8 +76,6 @@ if __name__ == '__main__':
         with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
             list(pool.map(claim,range(48)))
         assert count(db,'music') == 2
-        for question in required['yak']:
-            solve(db,'music','yak',question)
         issue(db,'music')
         assert count(db,'music') == 2
-        print('PASS: migration, exact published tasks, empty/partial/mixed studios, either studio, 48 concurrent claims, max two tickets.')
+        print('PASS: migration, exact published tasks, empty/partial/mixed studios, both studios, 48 concurrent claims, max two tickets.')

@@ -59,7 +59,7 @@ export default function DirectorContest({profile}:{profile:Participant|null}) {
       <div className="director-contest__copy">
         <span className="director-contest__eyebrow"><Clapperboard size={18}/> КОНКУРС ВИДЕОПОЗДРАВЛЕНИЙ</span>
         <h3 id="director-title">САМ СЕБЕ<br/><em>РЕЖИССЁР</em></h3>
-        <p>Ваша агломерация — ваша съёмочная группа. Соберите коллег и снимите новогоднее поздравление, которое захочется пересматривать.</p>
+        <p>ваша агломерация — ваша съёмочная группа. Соберите коллег и снимите новогоднее поздравление, которое захочется пересматривать.</p>
         <button type="button" className="broadcast-button" aria-expanded={expanded} aria-controls="director-entry"
           onClick={()=>setExpanded(value=>!value)}>
           {expanded?'Свернуть заявку':saved?'Видео отправлено':'Отправить видео'}
@@ -71,16 +71,16 @@ export default function DirectorContest({profile}:{profile:Participant|null}) {
         <span className="director-contest__record"><i/> REC</span>
         <div className="director-contest__camera"><WorldObject asset="BROADCAST_CAMERA"/></div>
         <div className="director-contest__air"><WorldObject asset="LIVE_LIGHTBOX"/></div>
-        <span className="director-contest__take">АГЛОМЕРАЦИИ INVITRO · ДУБЛЬ 01</span>
+        <span className="director-contest__take">АГЛОМЕРАЦИИ ИНВИТРО · ДУБЛЬ 01</span>
       </div>
     </div>
     <div id="director-entry" className="director-entry" hidden={!expanded}>
       {saved?<div className="director-entry__success" ref={successRef} tabIndex={-1} role="status">
-        <Check size={28}/><div><h4>Ваше видео — у команды проекта.</h4><p>Спасибо за поздравление! Контактная почта сохранена вместе с роликом.</p></div>
+        <Check size={28}/><div><h4>ваше видео — у команды проекта.</h4><p>Спасибо за поздравление! Контактная почта сохранена вместе с роликом.</p></div>
       </div>:<form ref={formRef} onSubmit={submit} aria-label="Отправить видео на конкурс «Сам себе режиссёр»" aria-busy={busy}>
         <div className="director-entry__heading"><h4>Покажите, как поздравляет ваша команда</h4><p>Прикрепите ролик и оставьте почту, чтобы организаторы могли с вами связаться.</p></div>
         <fieldset disabled={busy} className="director-entry__fields">
-          <label>Ваше имя<input name="name" autoComplete="name" defaultValue={profile?.name||''} required minLength={2} maxLength={120}/></label>
+          <label>ваше имя<input name="name" autoComplete="name" defaultValue={profile?.name||''} required minLength={2} maxLength={120}/></label>
           <label>Рабочая почта<input name="email" type="email" autoComplete="email" defaultValue={profile?.email||''} required maxLength={254}/></label>
           <label className="director-entry__wide">Агломерация<select name="agglomeration" required defaultValue=""><option value="" disabled>Выберите агломерацию</option>{agglomerations.map(item=><option key={item}>{item}</option>)}</select></label>
           <label className="director-entry__upload director-entry__wide"><span><Upload size={21}/> {fileName||'Добавить видеопоздравление'}</span><small id="director-file-hint">MP4, MOV или WebM · до 25 МБ</small><input name="file" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" required aria-describedby="director-file-hint" onChange={event=>{setFileName(event.target.files?.[0]?.name||'');setError('')}}/></label>

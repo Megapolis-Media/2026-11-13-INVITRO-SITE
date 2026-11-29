@@ -85,7 +85,7 @@ export default function KVEditor(){
   if((e.target as HTMLElement).closest('input,textarea,select,[contenteditable=true]'))return;
   e.preventDefault();remove();
  }}>
-  <header className="kv-editor-bar"><div className="kv-editor-name"><img src="/favicon.svg" width="35" height="34" alt=""/><div><span>INVITRO</span><h1>Редактор KV</h1></div></div>
+  <header className="kv-editor-bar"><div className="kv-editor-name"><img src="/favicon.svg" width="35" height="34" alt=""/><div><span>ИНВИТРО</span><h1>Редактор KV</h1></div></div>
    <button data-ui-action="solid" className="kv-main-action" disabled={!ready} onClick={()=>{end();setCopied(false);setShare(asLink(draft.current,format))}}><Link2 size={17}/>Передать раскладку</button></header>
   <div className="kv-editor-work">
    <div className="kv-canvas-pane"><div className="kv-canvas-tools"><div className="kv-formats" role="group" aria-label="Формат экрана">

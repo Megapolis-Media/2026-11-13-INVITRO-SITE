@@ -42,7 +42,7 @@ export default function HeroStage(){
    scene.add(root);models[id]=root;layout();
   }
   async function title(){const font=await new FontLoader().loadAsync(geometryUrl);if(dead)return;const root=new T.Group(),front=new T.MeshPhysicalMaterial({color:'#ffffff',roughness:.23,metalness:.1,clearcoat:1}),side=new T.MeshPhysicalMaterial({color:'#007d96',roughness:.2,metalness:.35,clearcoat:1});
-   for(const [str,y,width] of [['ТЕЛЕЦЕНТР',1.32,7.3],['INVITRO',0,7.3]] as [string,number,number][]){const geo=new TextGeometry(str,{font,size:1,depth:.22,curveSegments:8,bevelEnabled:true,bevelThickness:.015,bevelSize:.012,bevelSegments:3});geo.computeBoundingBox();const b=geo.boundingBox!;const scale=width/(b.max.x-b.min.x);geo.scale(scale,scale,1);geo.computeBoundingBox();geo.translate(-(geo.boundingBox!.max.x+geo.boundingBox!.min.x)/2,y,0);const mesh=new T.Mesh(geo,[front,side]);mesh.castShadow=true;root.add(mesh)}scene.add(root);models.title=root;layout();}
+   for(const [str,y,width] of [['ТЕЛЕЦЕНТР',1.32,7.3],['ИНВИТРО',0,7.3]] as [string,number,number][]){const geo=new TextGeometry(str,{font,size:1,depth:.22,curveSegments:8,bevelEnabled:true,bevelThickness:.015,bevelSize:.012,bevelSegments:3});geo.computeBoundingBox();const b=geo.boundingBox!;const scale=width/(b.max.x-b.min.x);geo.scale(scale,scale,1);geo.computeBoundingBox();geo.translate(-(geo.boundingBox!.max.x+geo.boundingBox!.min.x)/2,y,0);const mesh=new T.Mesh(geo,[front,side]);mesh.castShadow=true;root.add(mesh)}scene.add(root);models.title=root;layout();}
   Promise.all([load('tv','RETRO_TV',4.8,-.08),load('camera','BROADCAST_CAMERA',2.35,-.55),load('radio','RETRO_RADIO',2.5,.16),load('vinyl','VINYL_RECORD',3.25),load('ball','LOTTO_BALL_23',2.2,-.16),load('remote','TV_REMOTE',.65,-.16),title()]).then(()=>{if(!dead){renderer!.render(scene,camera);setReady(true)}}).catch(()=>{if(!dead)setReady(false)});
   function tick(now:number){raf=requestAnimationFrame(tick);const dt=Math.min((now-last)/1000||0,.05);last=now;if(!active||document.hidden||now-lastDraw<1000/(mobile?30:45))return;lastDraw=now;if(!pause.current&&!motion.matches)time+=dt;
    const angle=motion.matches?0:Math.sin(time*.45);if(models.camera)models.camera.rotation.y=-.55+angle*.045;
@@ -55,8 +55,8 @@ export default function HeroStage(){
   const lost=(e:Event)=>{e.preventDefault();cancelAnimationFrame(raf);setReady(false)};renderer.domElement.addEventListener('webglcontextlost',lost);raf=requestAnimationFrame(tick);
   return()=>{dead=true;cancelAnimationFrame(raf);io.disconnect();ro.disconnect();renderer?.domElement.removeEventListener('webglcontextlost',lost);dispose(scene);owned.forEach(m=>m.dispose());floor?.getRenderTarget().dispose();env?.dispose();renderer?.dispose();renderer?.domElement.remove()};
  },[]);
- return <div className={'hero-stage '+(ready?'is-ready':'')} ref={host} role="img" aria-label="Объёмная сцена Телецентра INVITRO: телевизор, камера, радио, вращающаяся пластинка и шар 23 на отражающем полу">
- {!ready&&<div className="hero-stage-fallback"><div className="hero-fallback-title">ТЕЛЕЦЕНТР<br/><strong>INVITRO</strong></div><img src="/models-brand/RETRO_TV.png" alt="Телевизор INVITRO"/></div>}
+ return <div className={'hero-stage '+(ready?'is-ready':'')} ref={host} role="img" aria-label="Объёмная сцена Телецентра ИНВИТРО: телевизор, камера, радио, вращающаяся пластинка и шар 23 на отражающем полу">
+ {!ready&&<div className="hero-stage-fallback"><div className="hero-fallback-title">ТЕЛЕЦЕНТР<br/><strong>ИНВИТРО</strong></div><img src="/models-brand/RETRO_TV.png" alt="Телевизор ИНВИТРО"/></div>}
  {ready&&<button className="hero-motion-control" onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?'Продолжить движение':'Пауза анимации'}</button>}
  </div>
 }

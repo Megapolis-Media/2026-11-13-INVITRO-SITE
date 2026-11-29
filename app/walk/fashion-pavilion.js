@@ -6,7 +6,7 @@ import {runwayPose,lookAtTime} from './fashion-timeline.mjs';
 
 const C={navy:'#0b2231',teal:'#005564',blue:'#00acc6',ice:'#6ed2e6',cream:'#edf8fc',white:'#ffffff',orange:'#ff5601',chrome:'#b7c4cd'};
 export function createFashionPavilion(scene,{soft=false,textures=[]}={}){
- const root=new T.Group();root.position.x=-32;root.name='INVITRO / Новый сезон 2026';scene.add(root);
+ const root=new T.Group();root.position.x=-32;root.name='ИНВИТРО / Новый сезон 2026';scene.add(root);
  const stage=new T.Group();root.add(stage);const materials=new Map();
  const material=(color,metal=0,rough=.6)=>{const key=[color,metal,rough].join();if(!materials.has(key))materials.set(key,new T.MeshPhysicalMaterial({color,metalness:metal,roughness:rough,clearcoat:[C.blue,C.teal,C.white].includes(color)?.8:0,clearcoatRoughness:.2}));return materials.get(key)};
  const glow=color=>new T.MeshBasicMaterial({color,toneMapped:false});
@@ -31,10 +31,10 @@ export function createFashionPavilion(scene,{soft=false,textures=[]}={}){
  for(const x of [-7.3,7.3]){box(x,4.5,-34.7,10.8,8.5,.35,C.teal);artwork(x<0?'crew':'footwear',x,4.8,-34.48,10.35,5.83);label([x<0?'НОСИ СВОЮ РОЛЬ':'ТВОЙ ВЫХОД'],x,1.2,-34.46,9.4,.65,{bg:C.teal,size:74});}
  // Recessed, separated entrances and off-stage holding areas.
  for(const x of [-1.65,1.65]){box(x,3,-35,2.4,6,.15,'#030e16');for(const s of [-1,1])box(x+s*1.25,3,-34.9,.07,6,.09,glow(C.blue));box(x,6,-34.9,2.6,.07,.09,glow(C.white));}
- label(['ТЕЛЕЦЕНТР INVITRO'],0,8.85,-34.35,24,1.0,{bg:C.navy,size:84});label(['НОВЫЙ СЕЗОН 2026'],0,7.25,-34.3,13,1.2,{bg:C.navy,color:C.ice,size:104});
+ label(['ТЕЛЕЦЕНТР ИНВИТРО'],0,8.85,-34.35,24,1.0,{bg:C.navy,size:84});label(['НОВЫЙ СЕЗОН 2026'],0,7.25,-34.3,13,1.2,{bg:C.navy,color:C.ice,size:104});
  for(const x of [-13.5,13.5])for(let i=0;i<11;i++){box(x+i*.04,4.5,-34.9+i*.3,.05,8.4,.06,glow(i%3?C.teal:C.blue));}
  const strip=[C.white,C.ice,C.blue,C.teal,C.navy,C.orange];strip.forEach((c,i)=>box(-12.1+i*4.85,.52,-25.55,4.8,.06,.3,glow(c)));
- label(['ВЫ В ЭФИРЕ'],0,.35,-5.70,3.6,.42,{bg:C.teal,size:108});
+ label(['вы в эфире'],0,.35,-5.70,3.6,.42,{bg:C.teal,size:108});
  // Audience banks face the runway, with a clear photographers' pit in front.
  for(const side of [-1,1])for(let row=0;row<3;row++)for(let i=0;i<10;i++){
   const seat=group(),x=side*(4.7+row*1.55),z=-7.8-i*2.1;seat.position.set(x,row*.24,z);seat.rotation.y=-side*Math.PI/2;

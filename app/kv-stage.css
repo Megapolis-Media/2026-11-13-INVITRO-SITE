@@ -64,7 +64,6 @@
  .kv-drum{--speak-x:19.5%;--x:57.5%;--base:4.2%;--width:min(72cqw,45.2cqh);--lift:-1.5px}
  .kv-quip{--body:clamp(106px,33.5cqw,170px);padding:8px 10px;border-radius:15px 14px 4px 15px;font-size:clamp(10.5px,2.78cqw,15px)}
  .ny-site:has(.kv-hero) .ny-header{height:clamp(55px,8.7svh,79px);padding:0 5.6%}
- .ny-site:has(.kv-hero) .ny-header nav{display:none}
 }
 @media(max-width:700px){
  .ny-site .ny-dock{bottom:max(8px,env(safe-area-inset-bottom));width:min(525px,calc(100% - 16px));max-width:none;display:flex;align-items:stretch;gap:4px;padding:5px}
@@ -79,3 +78,32 @@
  .ny-site .kv-copy .ny-button{min-height:42px;font-size:15px}
 }
 @media(prefers-reduced-motion:reduce){.kv-pose,.kv-hero[data-awake=true] .kv-pose{animation:none}.kv-ensemble{transform:none!important}:is(.kv-quip,.kv-quip-tail){transition:none}}
+
+.ny-site .ny-header nav {
+ display:flex;
+ align-items:center;
+ gap:clamp(6px,2vw,30px);
+}
+
+.ny-site .ny-header nav button {
+ appearance:none;
+ border:0;
+ background:none;
+ color:inherit;
+ font:inherit;
+ white-space:nowrap;
+}
+
+.ny-site .ny-header nav a,
+.ny-site .ny-header nav button {
+ display:inline-flex;
+ align-items:center;
+ min-height:44px;
+ padding:0 3px;
+}
+
+@media(max-width:520px) {
+ .ny-site .ny-header nav {font-size:clamp(11px,3.2vw,14px)}
+ .ny-site .ny-header .ny-brand b {display:none}
+ .ny-site .ny-header .ny-brand img {width:32px;height:auto}
+}

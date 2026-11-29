@@ -1,4 +1,5 @@
 'use client';
+import brandWordmark from '@/lib/assets/brand-invitro-ru.svg?url';
 import {useEffect,useRef} from 'react';
 import {Play,Mail,Music2,Ticket,Box} from 'lucide-react';
 import '../../event.css';
@@ -20,7 +21,7 @@ export default function ReferenceFrame(){
   return ()=>observer.disconnect();
  },[]);
  return <div className="ny-site" ref={site} inert>
-  <header className="ny-header"><a className="ny-brand"><img src="/favicon.svg" alt="" width="48" height="44"/><b>INVITRO</b></a>
+  <header className="ny-header"><a className="ny-brand"><img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/></a>
    <nav>{['Анонс','Радио','Игры','Стол заказов'].map(label=><a key={label}>{label}</a>)}</nav></header>
   <main><section className="kv-hero set-hero"><div className="set-frame">
    <div className="set-copy"><span className="set-date"><i/>23 декабря · 12:00 МСК</span><h1>{'НОВОГОДНИЙ\nТЕЛЕЦЕНТР'}</h1><button className="ny-button orange">Получить билет</button></div>

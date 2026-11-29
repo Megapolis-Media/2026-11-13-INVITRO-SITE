@@ -32,7 +32,8 @@ export async function POST(req:Request){
    if((e as {status?:number}).status!==401)throw e;
    guest=true;
    const raw=req.headers.get('cookie')?.match(/(?:^|; )invitro_game=([a-f0-9-]{72})/)?.[1]||token();
-   user='guest:'+await hash(raw);
+   const practiceSession=typeof b.practiceSession==='string'&&/^[a-f0-9-]{36}$/.test(b.practiceSession)?b.practiceSession:'';
+   user='guest:'+await hash(practiceSession?raw+':'+practiceSession:raw);
    headers['Set-Cookie']=`invitro_game=${raw}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400`;
   }
   if(b.action==='start'){
@@ -42,6 +43,18 @@ export async function POST(req:Request){
    if((recent?.n||0)>=15)throw fail('Слишком быстро. Подождите минуту.',429);
    const bank=playable[game];
    if(!bank.length)throw fail('Задания готовятся к эфиру.',503);
+   if(guest){
+    const question=(game==='pelsh'?bank[0]:bank[crypto.getRandomValues(new Uint32Array(1))[0]%bank.length]).id;
+    await d.prepare(`INSERT INTO game_rounds(id,user,game,question,created,expires)
+      SELECT ?,?,?,?,?,? WHERE NOT EXISTS(
+       SELECT 1 FROM game_rounds WHERE user=? AND game=? AND question IN (SELECT value FROM json_each(?))
+      )`).bind(crypto.randomUUID(),user,game,question,now,now+3600000,user,game,JSON.stringify(requiredIds[game])).run();
+    const round=await d.prepare(`SELECT * FROM game_rounds WHERE user=? AND game=? AND question IN (SELECT value FROM json_each(?))
+      ORDER BY solved DESC,(attempts>=6) DESC,created,id LIMIT 1`)
+     .bind(user,game,JSON.stringify(requiredIds[game])).first<Row>();
+    if(!round)throw fail('Не удалось загрузить тренировочное задание.',503);
+    return Response.json({round:{...details(round),played:round.solved?1:0},totals},{headers});
+   }
    const history=await d.prepare(`SELECT question,MAX(solved) AS solved,MAX(created) AS last FROM (
      SELECT question,solved,created FROM game_rounds WHERE user=? AND game=?
      UNION ALL SELECT question,1,0 FROM game_completions WHERE user=? AND game=?
@@ -56,7 +69,7 @@ export async function POST(req:Request){
    await d.prepare('INSERT INTO game_rounds(id,user,game,question,created,expires) VALUES(?,?,?,?,?,?)').bind(r.id,user,game,question,now,r.expires).run();
    return Response.json({round:{...details(r),played:bank.length-pending.length},totals},{headers});
   }
-  const r=await d.prepare('SELECT * FROM game_rounds WHERE id=? AND user=? AND expires>?').bind(String(b.roundId||''),user,now).first<Row>();
+  const r=await d.prepare('SELECT * FROM game_rounds WHERE id=? AND user=? AND (expires>? OR ?=1)').bind(String(b.roundId||''),user,now,guest?1:0).first<Row>();
   if(!r)throw fail('Раунд завершён. Начните следующий.',404);
   if(!r.solved&&r.attempts<6){
    let correct=false,wrong=0,letter='';

@@ -64,7 +64,7 @@ export default function RadioDial({playing=false, miniature=false}:{playing?:boo
       <span className="rigonda-station-name">{s.lines.map(line=><span key={line}>{line}</span>)}</span>
      </div>)}</div>
      <div className="rigonda-bottom-ticks" aria-hidden="true"/>
-     <div className="rigonda-frequency" aria-hidden="true"><span>НА ОДНОЙ ВОЛНЕ</span><span>INVITRO</span><span>23 ДЕКАБРЯ · 12:00</span></div>
+     <div className="rigonda-frequency" aria-hidden="true"><span>НА ОДНОЙ ВОЛНЕ</span><span>ИНВИТРО</span><span>23 ДЕКАБРЯ · 12:00</span></div>
     </div>
     <div ref={needle} className="rigonda-needle-track" aria-hidden="true"><span/></div>
     <div className="rigonda-front-glass" aria-hidden="true"/>

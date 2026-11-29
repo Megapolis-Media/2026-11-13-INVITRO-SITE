@@ -1,5 +1,6 @@
 import type {Participant} from './client';
 import {gameProgress,requiredIds} from '../games/catalog';
+import {hasCompletedBothGames} from '../games/types';
 import {env} from 'cloudflare:workers';
 import {studioAuthorization} from '@/lib/event/studio-authorization';
 export const settings=()=>env as unknown as {DB:D1Database,MEDIA:R2Bucket,RESEND_API_KEY?:string,MAIL_FROM?:string,EMPLOYEE_EMAIL_DOMAINS?:string,STUDIO_ACCESS_TOKEN?:string,STUDIO_LOGIN?:string,STUDIO_PASSWORD?:string};
@@ -23,20 +24,23 @@ export const issue=(user:string,kind:'registration'|'activity')=>db().prepare(`I
 AND NOT EXISTS(SELECT 1 FROM tickets WHERE user=? AND kind=?)
 AND EXISTS(SELECT 1 FROM participants WHERE id=? AND first<>'' AND last<>'' AND agglomeration<>'')
 AND ((?='registration' AND COALESCE((SELECT open FROM lottery_settings WHERE id=1),0)=1 AND (SELECT COUNT(*) FROM tickets WHERE kind='registration')<COALESCE((SELECT groups*500 FROM lottery_settings WHERE id=1),6500))
-OR (?='activity' AND EXISTS(SELECT 1 FROM tickets WHERE user=? AND kind='registration') AND EXISTS (
+OR (?='activity' AND EXISTS(SELECT 1 FROM tickets WHERE user=? AND kind='registration') AND 2 = (
+ SELECT COUNT(*) FROM (
  SELECT required.key FROM json_each(?) required
  JOIN json_each(required.value) task
  LEFT JOIN game_completions c ON c.user=? AND c.game=required.key AND c.question=task.value
+ WHERE required.key IN ('yak','pelsh')
  GROUP BY required.key HAVING COUNT(c.question)=COUNT(*)
+ )
 )))`).bind(user,kind,Date.now(),user,kind,user,kind,kind,user,JSON.stringify(requiredIds),user);
 export const queueMail=(user:string)=>db().prepare("INSERT INTO ticket_mail(ticket) SELECT id FROM tickets WHERE user=? AND NOT EXISTS(SELECT 1 FROM ticket_mail WHERE ticket=tickets.id)").bind(user);
 export function responseError(e:unknown){const err=e as Error&{status?:number};console.error('Participant request failed:',err.status||500,err.status?err.message:'storage or upstream failure');return Response.json({error:err.status?err.message:'Не удалось сохранить изменения. Данные формы оставлены — попробуйте ещё раз.'},{status:err.status||503,headers:{'Cache-Control':'no-store'}})}
 
-// Returning players may already have finished a studio before the rules changed.
+// Award a pending ticket when a returning participant has completed both games.
 export async function accountWithReward(user:string) {
  const profile=await account(user);
  if (!profile.tickets.length || profile.tickets.some(t=>t.kind==='activity')) return profile;
- if (!Object.values(profile.gameProgress).some(p=>p.total>0 && p.solved===p.total)) return profile;
+ if (!hasCompletedBothGames(profile.gameProgress)) return profile;
  await db().batch([issue(user,'activity'),queueMail(user)]);
  return account(user);
 }

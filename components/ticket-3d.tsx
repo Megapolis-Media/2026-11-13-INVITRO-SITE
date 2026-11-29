@@ -19,7 +19,7 @@ function reset(e: PointerEvent<HTMLDivElement>) {
   e.currentTarget.style.removeProperty('--tilt-y');
 }
 
-export default function Ticket3D({number = 'ВАШ НОМЕР', name = '', earned = false, celebrate = false}: Props) {
+export default function Ticket3D({number = 'ваш номер', name = '', earned = false, celebrate = false}: Props) {
   const clipId = 'iv-ticket-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const artwork = useMemo(() => ticketArtwork({number, name, earned, backdrop, clipId}), [number, name, earned, clipId]);
   return <div className={'event-ticket' + (celebrate ? ' ticket-arrival' : '')} onPointerMove={tilt} onPointerLeave={reset}>

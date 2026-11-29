@@ -14,3 +14,23 @@
 .game-note-bid button { font: inherit; font-weight: 700; min-height: 44px; padding: 0; border: 1px solid #a9cfd4; border-radius: 8px; background: #fff; color: #005366; cursor: pointer; }
 .game-note-bid button[aria-pressed="true"] { color: white; background: #005366; border-color: #005366; }
 .game-note-bid button:focus-visible { outline: 3px solid #e95500; outline-offset: 1px; }
+
+.game-console .game-practice-result {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: clamp(16px, 2vw, 28px);
+  min-height: 100%;
+  padding-block: clamp(20px, 4vw, 52px);
+  color: var(--ui-ink, #054c5b);
+  font-family: var(--iv-body);
+}
+.game-console .game-practice-result h4 {
+  margin: 0 0 10px;
+  font: 750 clamp(26px, 3vw, 46px)/1.08 var(--iv-body);
+}
+.game-console .game-practice-result p {
+  margin: 0;
+  color: var(--ui-muted, #466873);
+  font-size: clamp(15px, 1.4vw, 19px);
+}

@@ -16,7 +16,7 @@ const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKi
 const entries = {
  'lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
- 'lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
+ 'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
  'lib/broadcast/server':'broadcast-server','app/api/messages/route':'messages','app/api/studio/route':'studio',
  'lib/ticket-standalone':'ticket','lib/ticket-art':'art'
 };
@@ -25,6 +25,7 @@ for(const [source,target] of Object.entries(entries)){
  js=js.replace(/from (['"])([^'"]+)\1/g,(match,quote,id)=>{
   if(id==='cloudflare:workers')return "from './env.mjs'";
   if(id==='virtual:invitro-typography')return "from './font.mjs'";
+  if(id.endsWith('brand-invitro-ru.svg?inline'))return "from './brand-wordmark.mjs'";
   if(id.endsWith('?inline'))return "from './image.mjs'";
   const local=id.startsWith('@/')?id.slice(2):path.posix.join(path.posix.dirname(source),id);
   return entries[local]?"from './"+entries[local]+".mjs'":match;
@@ -33,8 +34,11 @@ for(const [source,target] of Object.entries(entries)){
 }
 await fs.writeFile(path.join(dir,'env.mjs'),'export const env=globalThis.__testEnv;');
 await fs.writeFile(path.join(dir,'font.mjs'),"export const ticketFontCSS='';");
+const brandWordmark='data:image/svg+xml;base64,'+(await fs.readFile('lib/assets/brand-invitro-ru.svg')).toString('base64');
+await fs.writeFile(path.join(dir,'brand-wordmark.mjs'),`export default ${JSON.stringify(brandWordmark)};`);
 await fs.writeFile(path.join(dir,'image.mjs'),"export default 'data:image/jpeg;base64,';");
 const games=await import(path.join(dir,'games.mjs'));
+const {hasCompletedBothGames}=await import(path.join(dir,'game-types.mjs'));
 const {playable}=await import(path.join(dir,'bank.mjs'));
 const messagesRoute=await import(path.join(dir,'messages.mjs')),studioRoute=await import(path.join(dir,'studio.mjs'));
 const {POST,GET}=await import(path.join(dir,'route.mjs'));let session='',lastCode='',clock=Date.now();const actualNow=Date.now,actualFetch=globalThis.fetch;Date.now=()=>clock;globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');const code=JSON.parse(init.body).text.match(/код: (\d{6})/);if(code)lastCode=code[1];return new Response('{}',{status:200})};
@@ -54,12 +58,37 @@ try{
  const verified=await call('verify',{email:'person@company.test',code:lastCode});assert.equal(verified.status,200);session=verified.cookie.split(';')[0];assert.match(verified.cookie,/HttpOnly; Secure; SameSite=Lax/);
  assert.equal((await call('verify',{email:'person@company.test',code:lastCode})).status,400,'OTP single-use');
  const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(p.status,200);assert.equal(p.value.tickets.length,1);assert.equal(p.value.number,'01000');
+ const download=await GET(new Request('https://test.invalid/api/participant?ticket='+p.value.tickets[0].id,{headers:{Cookie:session}}));
+ assert.equal(download.status,200);
+ assert.ok((await download.text()).includes(brandWordmark),'Standalone ticket embeds the Cyrillic brand vector');
  const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(again.value.tickets[0].id,1);assert.equal(sql.prepare('SELECT seq FROM sqlite_sequence WHERE name=?').get('tickets').seq,1,'Retry must not burn ticket numbers');
  assert.equal((await call('reward')).status,400,'No unearned ticket');
  async function play(body,cookie=session){
   const response=await games.POST(new Request('https://test.invalid/api/games',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:cookie},body:JSON.stringify(body)}));
   assert.equal(response.status,200);return await response.json();
  }
+ async function practice(body,cookie=''){
+  const response=await games.POST(new Request('https://test.invalid/api/games',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:cookie},body:JSON.stringify(body)}));
+  assert.equal(response.status,200);
+  return {data:await response.json(),cookie:response.headers.get('set-cookie').split(';')[0]};
+ }
+ const practiceSession=crypto.randomUUID();
+ const practiceStart={action:'start',game:'pelsh',practiceSession};
+ const guestPractice=await practice(practiceStart);
+ const practiceRound=guestPractice.data.round;
+ assert.equal(practiceRound.guest,true);
+ assert.equal((await practice(practiceStart,guestPractice.cookie)).data.round.id,practiceRound.id,'Guest cannot skip to a different question');
+ const practiceChoice=practiceRound.choices.find(c=>c.title===playable.pelsh[0].title);
+ const guestSolved=await practice({action:'answer',roundId:practiceRound.id,answer:practiceChoice.id,practiceSession},guestPractice.cookie);
+ assert.equal(guestSolved.data.round.solved,true);
+ assert.equal(guestSolved.data.profile,undefined);
+ const resumedPractice=await practice(practiceStart,guestPractice.cookie);
+ assert.equal(resumedPractice.data.round.id,practiceRound.id);
+ assert.equal(resumedPractice.data.round.finished,true,'Guest can only reopen the completed trial on the same page');
+ const refreshedPractice=await practice({...practiceStart,practiceSession:crypto.randomUUID()},guestPractice.cookie);
+ assert.notEqual(refreshedPractice.data.round.id,practiceRound.id);
+ assert.equal(refreshedPractice.data.round.finished,false,'A fresh page can replay the trial with the same browser cookie');
+ assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM game_completions WHERE user LIKE 'guest:%'").get().n,0);
  assert.equal(playable.pelsh.length,10);
  for(const [i,q] of playable.pelsh.entries()){
   const {round}=await play({action:'start',game:'pelsh'});
@@ -71,16 +100,19 @@ try{
   assert.equal((await choose(q.distractors[0])).round.solved,false);
   const solved=await choose(q.title);
   assert.equal(solved.profile.gameProgress.pelsh.solved,i+1);
-  assert.equal(solved.profile.tickets.length,i===9?2:1,'All ten distinct melodies are required');
-  assert.equal((await choose(q.title)).profile.tickets.length,i===9?2:1,'Retry cannot duplicate the ticket');
+  assert.equal(hasCompletedBothGames(solved.profile.gameProgress),false,'The cabinet should still direct the participant to the games');
+  assert.equal(solved.profile.tickets.length,1,'Completing the music game alone does not award a ticket');
+  assert.equal((await choose(q.title)).profile.tickets.length,1,'Retry cannot award a ticket before both games are complete');
   clock+=61000;
  }
+ assert.equal((await call('reward')).status,400,'Manual claim requires both games');
  for(let i=0;i<playable.yak.length;i++){
   const {round}=await play({action:'start',game:'yak'}),q=playable.yak.find(q=>q.hint===round.hint);
   let result;
   for(const letter of new Set(q.answer))result=await play({action:'letter',letter,roundId:round.id});
   assert.equal(result.profile.gameProgress.yak.solved,i+1);
-  assert.equal(result.profile.tickets.length,2);
+  assert.equal(hasCompletedBothGames(result.profile.gameProgress),i===playable.yak.length-1);
+  assert.equal(result.profile.tickets.length,i===playable.yak.length-1?2:1,'Only completing both games awards the second ticket');
   clock+=61000;
  }
  const repeat=await call('reward');assert.equal(repeat.value.tickets.length,2);assert.equal(sql.prepare('SELECT seq FROM sqlite_sequence WHERE name=?').get('tickets').seq,2,'Second ticket is idempotent');
@@ -94,7 +126,9 @@ try{
  assert.equal((await broadcast({},'https://evil.invalid')).status,403,'Guest forms enforce origin');
  assert.equal((await broadcast({consent:'false'})).status,400,'Consent required');
  assert.equal((await broadcast({body:''})).status,400,'Empty greeting rejected');
- const guestId=crypto.randomUUID(),guest=await broadcast({id:guestId});assert.equal(guest.status,200);assert.equal(guest.value.delivery,'editor');assert.equal((await broadcast({id:guestId})).status,200);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM broadcast_posts WHERE id=?').get(guestId).n,1,'Guest retry is idempotent');
+ assert.equal((await broadcast({agglomeration:'  '})).status,400,'Blank greeting agglomeration is rejected when submitted');
+ assert.equal((await broadcast({agglomeration:'а'.repeat(121)})).status,400,'Greeting agglomeration length is validated');
+ const guestId=crypto.randomUUID(),guest=await broadcast({id:guestId,agglomeration:'  Беларусь  '});assert.equal(guest.status,200);assert.equal(guest.value.delivery,'editor');assert.equal((await broadcast({id:guestId})).status,200);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM broadcast_posts WHERE id=?').get(guestId).n,1,'Guest retry is idempotent');
  const recorded=await broadcast({body:'',file:new File([new Uint8Array([1,2,3,4])],'voice.webm',{type:'audio/webm'})});assert.equal(recorded.status,200);assert.equal(objects.size,1,'Guest recording saved privately');
  const rec=sql.prepare('SELECT media_id FROM broadcast_posts WHERE id=?').get(recorded.value.id);assert.equal((await GET(new Request('https://test.invalid/api/participant?media='+rec.media_id))).status,401);
  delete bindings.RESEND_API_KEY;const queued=await broadcast({kind:'postcard',template:'snow-mail',email:'colleague@company.test'});assert.equal(queued.status,200);assert.equal(queued.value.delivery,'queued','No false delivery without configured mail');assert.equal(sentMail.length,0);
@@ -103,8 +137,9 @@ try{
  const failingId=crypto.randomUUID();globalThis.fetch=async()=>new Response('{}',{status:503});assert.equal((await broadcast({id:failingId,kind:'postcard',template:'space-new-year',email:'colleague@company.test'})).value.delivery,'queued','Transport failure preserves queued card');
  assert.equal((await broadcast()).status,429,'Guest rate limit includes recordings and postcards');
  assert.equal((await studioRoute.GET(new Request('https://test.invalid/api/studio'))).status,403,'Queue is not public');
- bindings.STUDIO_ACCESS_TOKEN='test-editor';const studio=await studioRoute.GET(new Request('https://test.invalid/api/studio',{headers:{Authorization:'Bearer test-editor'}}));assert.equal(studio.status,200);const studioData=await studio.json();assert.equal(studioData.posts.length,5);assert.ok(studioData.posts.every(p=>!('ip' in p)));
+ bindings.STUDIO_ACCESS_TOKEN='test-editor';const studio=await studioRoute.GET(new Request('https://test.invalid/api/studio',{headers:{Authorization:'Bearer test-editor'}}));assert.equal(studio.status,200);const studioData=await studio.json();assert.equal(studioData.posts.length,5);assert.equal(studioData.posts.find(p=>p.id===guestId).agglomeration,'Беларусь','Editor sees the saved agglomeration after a retry');assert.ok(studioData.posts.every(p=>!('ip' in p)));
+ const studioMedia=await studioRoute.GET(new Request('https://test.invalid/api/studio?media='+rec.media_id,{headers:{Authorization:'Bearer test-editor'}}));assert.equal(studioMedia.status,200);assert.equal(studioMedia.headers.get('Content-Type'),'audio/webm');assert.deepEqual(new Uint8Array(await studioMedia.arrayBuffer()),new Uint8Array([1,2,3,4]),'Editor can retrieve the private recording');
  globalThis.fetch=async()=>new Response('{}',{status:200});const retry=await studioRoute.POST(new Request('https://test.invalid/api/studio',{method:'POST',headers:{Authorization:'Bearer test-editor',Origin:'https://test.invalid','Content-Type':'application/json'},body:JSON.stringify({id:queued.value.id})}));assert.equal((await retry.json()).delivery,'sent','Editor can dispatch queued postcards');
  console.log('PASS: public text/voice, consent, idempotency, private files, postcard queue, escaped mail, delivery failures, editor dispatch and rate limit.');
- console.log('PASS: mail gate, domains, CSRF, OTP replay, sessions, profile, ticket idempotency, completion of either studio, two-ticket cap, private media, greetings, support and logout.');
+ console.log('PASS: mail gate, domains, CSRF, OTP replay, sessions, profile, ticket idempotency, completion of both studios, two-ticket cap, private media, greetings, support and logout.');
 }finally{Date.now=actualNow;globalThis.fetch=actualFetch;sql.close();await fs.rm(dir,{recursive:true,force:true});delete globalThis.__testEnv}

@@ -8,4 +8,4 @@ export const tracks=[
  {id:'bells',title:'Jingle Bells',artist:'Инструментальная миниатюра Телецентра',src:'/media/jingle-bells.mp3',cover:'/postcards/warm-radio.webp'},
  {id:'halls',title:'Deck the Halls',artist:'Инструментальная миниатюра Телецентра',src:'/media/deck-the-halls.mp3',cover:'/postcards/snow-mail.webp'},
 ];
-export async function sendBroadcast(form:FormData){const r=await fetch('/api/messages',{method:'POST',body:form});const value:any=await r.json();if(!r.ok)throw new Error(value.error||'Не удалось отправить. Ваш текст остался в форме.');return value as {saved:boolean,delivery:'sent'|'queued'|'editor',id:string};}
+export async function sendBroadcast(form:FormData){const r=await fetch('/api/messages',{method:'POST',body:form});const value:any=await r.json();if(!r.ok)throw new Error(value.error||'Не удалось отправить. ваш текст остался в форме.');return value as {saved:boolean,delivery:'sent'|'queued'|'editor',id:string};}

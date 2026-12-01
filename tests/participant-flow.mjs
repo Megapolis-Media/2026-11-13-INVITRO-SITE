@@ -15,7 +15,7 @@ const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKi
 // The real application modules run together; only platform bindings and bundled assets are local fixtures.
 const entries = {
  'lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
- 'lib/mail/transport':'transport','app/api/admin/route':'admin',
+ 'lib/mail/transport':'transport','lib/mail/templates':'templates','app/api/admin/route':'admin',
  'app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',

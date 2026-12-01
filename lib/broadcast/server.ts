@@ -1,7 +1,7 @@
 import {settings,db} from '@/lib/participant/server';
 import {mailConfigured,sendMail} from '@/lib/mail/transport';
+import {postcardMail} from '@/lib/mail/templates';
 import {postcards} from './catalog';
-const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 /** Persist first; mail success is only claimed after the transport accepts it. */
 export async function deliverPostcard(id:string){
  const cfg=settings(),d=db();
@@ -10,8 +10,8 @@ export async function deliverPostcard(id:string){
  if(!p)return (await d.prepare('SELECT delivery FROM broadcast_posts WHERE id=?').bind(id).first<{delivery:string}>())?.delivery||'queued';
  try{
   const art=postcards.find(t=>t.id===p.template)!;
-  const html=`<!doctype html><html lang="ru"><body style="margin:0;background:#e9f8fa;font-family:'Code Next',sans-serif;color:#005564"><table role="presentation" width="100%"><tr><td align="center" style="padding:28px 14px"><table role="presentation" width="560" style="max-width:100%;background:white;border-radius:20px;overflow:hidden"><tr><td><img width="560" style="width:100%;display:block" src="https://invitro-telecenter.megapolismedia.chatgpt.site${art.image}" alt="${art.title}"></td></tr><tr><td style="padding:30px"><p style="font-size:12px;letter-spacing:2px">УТРЕННЯЯ ПОЧТА · ИНВИТРО</p><h1 style="font-size:28px">${escape(p.recipient)}, с Новым годом!</h1><p style="font-size:18px;line-height:1.65;white-space:pre-wrap">${escape(p.body)}</p><p style="border-top:1px solid #c9e9ee;padding-top:20px">С теплом, ${escape(p.sender_name)}<br><small>${escape(p.position)}</small></p><p style="font-size:12px">Открытка отправлена коллегой через Телецентр ИНВИТРО. Копия поздравления сохранена для редактора радио; выход в эфир — по выбору редакции.</p></td></tr></table></td></tr></table></body></html>`;
-  await sendMail(cfg,{to:p.recipient_email,subject:'Новогодняя открытка от '+p.sender_name,html,text:`${p.recipient}, с Новым годом!\n\n${p.body}\n\nС теплом, ${p.sender_name}\n${p.position}\nУтренняя почта — Телецентр ИНВИТРО`,idempotencyKey:'postcard-'+p.id});
+  const message=postcardMail({to:p.recipient_email,recipient:p.recipient,body:p.body,sender:p.sender_name,position:p.position},art);
+  await sendMail(cfg,{...message,idempotencyKey:'postcard-'+p.id});
   await d.prepare("UPDATE broadcast_posts SET delivery='sent' WHERE id=?").bind(id).run();return 'sent';
  }catch{await d.prepare("UPDATE broadcast_posts SET delivery='queued' WHERE id=?").bind(id).run();return 'queued';}
 }

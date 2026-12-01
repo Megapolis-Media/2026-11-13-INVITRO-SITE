@@ -1,6 +1,7 @@
 import {AGGLOMERATIONS} from '@/lib/participant/agglomerations';
 import {ticketSVG,deliverTicket,deliverUserTickets} from '@/lib/participant/ticket-mail';
 import {mailConfigured,mailCodeSecret,sendMail} from '@/lib/mail/transport';
+import {codeMail} from '@/lib/mail/templates';
 import {settings,db,hash,token,fail,identity,sameOrigin,account,accountWithReward,issue,queueMail,lotteryConfig,responseError} from '@/lib/participant/server';
 export const dynamic='force-dynamic';
 const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -26,7 +27,7 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
   const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0'),digest=await hash(email+code+secret);
   const row=await d.prepare('INSERT INTO codes(email,hash,expires,created,attempts,ip) VALUES(?,?,?,?,0,?) ON CONFLICT(email) DO UPDATE SET hash=excluded.hash,expires=excluded.expires,created=excluded.created,attempts=0,ip=excluded.ip WHERE codes.created<? RETURNING email').bind(email,digest,now+600000,now,ip,now-60000).first();if(!row)throw fail('Повторный код можно запросить через минуту.',429);
   try {
-   await sendMail(cfg,{to:email,subject:'Код входа в Телецентр ИНВИТРО',text:`ваш код: ${code}\nОн действует 10 минут. Никому не сообщайте код. Если вы не запрашивали вход, пропустите это письмо.`});
+   await sendMail(cfg,codeMail(email,code));
   } catch {
    await d.prepare('DELETE FROM codes WHERE email=? AND hash=?').bind(email,digest).run();
    throw fail('Не удалось отправить письмо. Попробуйте позже.',503);

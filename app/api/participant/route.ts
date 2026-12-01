@@ -2,6 +2,7 @@ import {AGGLOMERATIONS} from '@/lib/participant/agglomerations';
 import {ticketSVG,deliverTicket,deliverUserTickets} from '@/lib/participant/ticket-mail';
 import {mailConfigured,mailCodeSecret,sendMail} from '@/lib/mail/transport';
 import {codeMail} from '@/lib/mail/templates';
+import {expiredSupportCookie} from '@/lib/support/cookie';
 import {settings,db,hash,token,fail,identity,sameOrigin,account,accountWithReward,issue,queueMail,lotteryConfig,responseError} from '@/lib/participant/server';
 export const dynamic='force-dynamic';
 const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -48,7 +49,7 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
  if(action==='contact'){
   const email=String(b.email||'').trim().toLowerCase(),body=String(b.body||'').trim(),recipient=String(b.recipient||'Техническая поддержка').slice(0,150);if(!emailPattern.test(email)||body.length<5||body.length>2000)throw fail('Укажите почту для ответа и вопрос от 5 до 2000 символов.');const saved=await d.prepare("INSERT INTO messages(id,user,kind,recipient,body,created) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM messages WHERE user=? AND kind='support' AND created>?)<5 RETURNING id").bind(crypto.randomUUID(),user,'support',recipient+' / '+email,body,now,user,now-3600000).first();if(!saved)throw fail('Слишком много обращений. Попробуйте позже.',429);return ok({saved:true});
  }
- if(action==='logout'){const raw=req.headers.get('cookie')?.match(/(?:^|; )invitro_session=([^;]+)/)?.[1]||'';await d.prepare('DELETE FROM sessions WHERE hash=?').bind(await hash(raw)).run();return ok({ok:true},{'Set-Cookie':cookie('',0)})}
+ if(action==='logout'){const raw=req.headers.get('cookie')?.match(/(?:^|; )invitro_session=([^;]+)/)?.[1]||'';await d.prepare('DELETE FROM sessions WHERE hash=?').bind(await hash(raw)).run();const response=ok({ok:true},{'Set-Cookie':cookie('',0)});response.headers.append('Set-Cookie',expiredSupportCookie);return response}
  if(action==='profile'){
   const first=String(b.first||'').trim(),last=String(b.last||'').trim(),agglomeration=String(b.agglomeration||'');if(first.length<2||last.length<2||[first,last].some(s=>s.length>100)||!AGGLOMERATIONS.includes(agglomeration as any)||!b.consent)throw fail('Укажите агломерацию, фамилию, имя и согласие на участие.');
   await d.batch([d.prepare('UPDATE participants SET first=?,last=?,agglomeration=? WHERE id=?').bind(first,last,agglomeration,user),issue(user,'registration'),issue(user,'activity'),queueMail(user)]);const a=await account(user);if(!a.tickets.length)throw fail('Регистрация закрыта или достигнут лимит участников. Билет пока не выдан.',409);await deliverUserTickets(user);return ok(a);

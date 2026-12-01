@@ -21,8 +21,7 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
   const email=String(b.email||'').trim().toLowerCase();if(!emailPattern.test(email)||email.length>254)throw fail('Проверьте адрес электронной почты.');
   if(!(await lotteryConfig()).open&&!await d.prepare("SELECT 1 FROM participants p JOIN tickets t ON t.user=p.id WHERE p.email=? AND t.kind='registration'").bind(email).first())throw fail('Регистрация ещё не открыта. Следите за анонсом.',403);
   const secret=mailCodeSecret(cfg);
-  if(!secret||!mailConfigured(cfg)||!cfg.EMPLOYEE_EMAIL_DOMAINS?.trim())throw fail('Регистрация готовится к открытию: организаторы подключают отправку кодов на рабочую почту.',503);
-  if(!cfg.EMPLOYEE_EMAIL_DOMAINS.toLowerCase().split(',').map(s=>s.trim()).includes(email.split('@')[1]))throw fail('Укажите рабочую почту компании. Если домен не принимается, обратитесь в поддержку.');
+  if(!secret||!mailConfigured(cfg))throw fail('Отправка кодов на почту временно недоступна.',503);
   const ip=await hash(req.headers.get('cf-connecting-ip')||'unknown');const recent=await d.prepare('SELECT COUNT(*) AS n FROM codes WHERE ip=? AND created>?').bind(ip,now-3600000).first<{n:number}>();if((recent?.n||0)>=200)throw fail('Слишком много запросов с этой сети. Попробуйте позже.',429);
   const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0'),digest=await hash(email+code+secret);
   const row=await d.prepare('INSERT INTO codes(email,hash,expires,created,attempts,ip) VALUES(?,?,?,?,0,?) ON CONFLICT(email) DO UPDATE SET hash=excluded.hash,expires=excluded.expires,created=excluded.created,attempts=0,ip=excluded.ip WHERE codes.created<? RETURNING email').bind(email,digest,now+600000,now,ip,now-60000).first();if(!row)throw fail('Повторный код можно запросить через минуту.',429);

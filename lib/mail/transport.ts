@@ -6,7 +6,6 @@ export type MailSettings = {
   SMTP_PASSWORD?: string;
   RESEND_API_KEY?: string;
   MAIL_OTP_SECRET?: string;
-  EMPLOYEE_EMAIL_DOMAINS?: string;
 };
 
 type Message = {
@@ -32,7 +31,7 @@ function transport(config: MailSettings) {
 export const mailConfigured = (config: MailSettings) => transport(config) !== null;
 export const mailCodeSecret = (config: MailSettings) => config.MAIL_OTP_SECRET || config.RESEND_API_KEY;
 export const registrationMailConfigured = (config: MailSettings) => Boolean(
-  mailConfigured(config) && mailCodeSecret(config) && config.EMPLOYEE_EMAIL_DOMAINS?.trim(),
+  mailConfigured(config) && mailCodeSecret(config),
 );
 
 export async function sendMail(config: MailSettings, { idempotencyKey, attachments, ...message }: Message) {

@@ -32,6 +32,7 @@ try {
     await writeFile(join(output, ticket.file), standaloneTicket(ticket.number, participant.name, ticket.earned));
     examples.push({...ticket, ...ticketMail(participant.email, participant.first, ticket.number)});
   }
+  for (const {id, html} of examples) await writeFile(join(output, id + '.html'), html);
 
   for (const art of postcards) {
     const illustration = await readFile(join(root, 'public', art.image.slice(1)));
@@ -44,12 +45,12 @@ try {
   }
 
   const nav = examples.map(({id, title}) => `<a href="#${id}">${escapeHtml(title)}</a>`).join('');
-  const sections = examples.map(({id, title, subject, to, html, text, file}) => `
+  const sections = examples.map(({id, title, subject, to, file}) => `
     <article id="${id}">
       <header><h2>${escapeHtml(title)}</h2>
         <dl><dt>Тема</dt><dd>${escapeHtml(subject)}</dd><dt>От</dt><dd>${escapeHtml(from)}</dd><dt>Кому</dt><dd>${escapeHtml(to)}</dd></dl>
       </header>
-      ${html ? `<iframe title="${escapeHtml(title)}" src="./${id}.html" sandbox></iframe>` : `<p class="body">${escapeHtml(text)}</p>`}
+      <iframe title="${escapeHtml(title)}" src="./${id}.html" sandbox></iframe>
       ${file ? `<div class="attachment"><a href="./${file}">${file}</a><img src="./${file}" alt="${escapeHtml(title)}"></div>` : ''}
     </article>`).join('');
 
@@ -65,10 +66,11 @@ main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-i
 article{background:white;border:1px solid #d5e0e4;border-radius:12px;min-width:0;overflow:hidden}
 article header{padding:18px 22px 12px;border-bottom:1px solid #e6edef}
 h2{font-size:1.2rem;margin:0 0 8px}dl{font-size:.875rem;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;overflow-wrap:anywhere}
-dt{color:#49616d}dd{margin:0}.body{white-space:pre-wrap;padding:18px 22px;margin:0}
+dt{color:#49616d}dd{margin:0}
 .attachment{padding:0 22px 18px}.attachment img{display:block;width:100%;margin-top:8px}
 iframe{width:100%;height:760px;border:0;display:block}
 @media (max-width:760px){main{grid-template-columns:1fr}iframe{height:660px}}
+#code iframe,#first-ticket iframe,#second-ticket iframe{height:440px}
 </style></head>
 <body><h1>Письма Новогоднего телецентра ИНВИТРО</h1>
 <p>Предпросмотр шаблонов на вымышленных данных. Служебный подвал добавляется UniSender при отправке.</p>

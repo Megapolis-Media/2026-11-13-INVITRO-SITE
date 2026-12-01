@@ -249,7 +249,7 @@
 }
 #telecenter #ticket-count .ticket-count-status {display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;text-align:center;color:var(--ui-muted);font:500 .8125rem/1.35 var(--ui-font)}
 #telecenter #ticket-count .ticket-count-status span:last-child {color:var(--ui-ink);font-weight:650}
-#telecenter .ny-site .ny-footer {
+#telecenter .ny-site #contacts.ny-footer {
  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--ui-panel);min-height:0;
  padding-block:var(--ui-panel) calc(var(--ui-panel) + var(--kv-dock-reserve,80px) + env(safe-area-inset-bottom));
  background:#e4f1f3;border-top:1px solid #c7dde1;
@@ -312,7 +312,7 @@
  }
  #telecenter .ny-site #ticket-count {padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
  #telecenter #tickets .ticket-actions {margin-top:12px}
- #telecenter .ny-site .ny-footer {grid-template-columns:auto minmax(0,1fr);gap:16px}
+ #telecenter .ny-site #contacts.ny-footer {grid-template-columns:auto minmax(0,1fr);gap:16px}
  #telecenter .ny-footer .footer-contacts {grid-column:1/-1}
 }
 @media(max-width:650px) {
@@ -353,7 +353,7 @@
 #telecenter .production-panel input {min-width:0;min-height:var(--ui-control)}
 #telecenter .control [data-ui-action].active {--action-bg:var(--ui-solid);--action-ink:white;--action-line:var(--ui-solid)}
 #telecenter .control-nav [data-ui-action] {width:100%;justify-content:flex-start}
-#telecenter #contacts {scroll-margin-bottom:calc(var(--kv-dock-reserve,80px) + 12px)}
+#telecenter :is(#contacts,#contacts .footer-contacts [data-ui-action]) {scroll-margin-bottom:calc(var(--kv-dock-reserve,80px) + 12px)}
 
 /* Druk has a single, deliberately wide italic cut. Scale long Russian titles to their column. */
 #telecenter .ny-site :is(h1,h2) {

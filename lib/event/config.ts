@@ -6,7 +6,7 @@ export const blockNames:Record<Block,string>={hero:'Первый экран',rad
 export type Scene={blocks:Record<Block,boolean>;title:string;intro:string;mediaTitle:string;mediaText:string;radioTitle:string;radioText:string;gamesTitle:string;ordersTitle:string;ordersText:string;ticketTitle:string;ticketText:string};
 export type Winner={ticket:number;name:string;agglomeration:string;prize:string;avatar:string;place:number};
 export type EventConfig={mode:Phase;scheduleEnabled:boolean;liveAt:string;afterAt:string;opener:string;liveUrl:string;replayUrl:string;radioUrl:string;scenes:Record<Phase,Scene>;winners:Winner[]};
-const scene=(mode:Phase):Scene=>({blocks:{hero:true,radio:mode!=='live',promo:true,games:mode!=='live',orders:mode!=='live',tickets:true,winners:mode==='after'},title:'НОВОГОДНИЙ\nТЕЛЕЦЕНТР',intro:mode==='before'?'По волнам большого телевидения':mode==='live'?'вы в эфире.\nМы вместе.':'Праздник продолжается.',mediaTitle:mode==='before'?'ВСТРЕТИМСЯ\n23 ДЕКАБРЯ':mode==='live'?'ПРЯМОЙ\nЭФИР':'ЭТО БЫЛО\nВМЕСТЕ',mediaText:mode==='before'?'Две студии. Один праздник.':mode==='live'?'Смотрите шоу и передавайте приветы.':'Смотрите повтор. Вспоминайте лучшие моменты.',radioTitle:'ИНВИТРО FM',radioText:'Слушайте. Поздравляйте. Заказывайте.',gamesTitle:'ЗИМНИЕ ИГРЫ',ordersTitle:'СТОЛ ЗАКАЗОВ',ordersText:'Закажите песню для коллег в эфире ИНВИТРО FM.',ticketTitle:'Билет — ваш.\nДальше — шоу.',ticketText:''});
+const scene=(mode:Phase):Scene=>({blocks:{hero:true,radio:mode!=='live',promo:true,games:mode!=='live',orders:mode!=='live',tickets:true,winners:mode==='after'},title:'НОВОГОДНИЙ\nТЕЛЕЦЕНТР',intro:mode==='before'?'По волнам большого телевидения':mode==='live'?'вы в эфире.\nМы вместе.':'Праздник продолжается.',mediaTitle:mode==='before'?'ВСТРЕТИМСЯ\n23 ДЕКАБРЯ':mode==='live'?'ПРЯМОЙ\nЭФИР':'ЭТО БЫЛО\nВМЕСТЕ',mediaText:mode==='before'?'23 декабря две студии встретятся в одном новогоднем эфире. Подключайтесь, чтобы увидеть коллег, вместе вспомнить яркие моменты года и поболеть за свой билет в прямом эфире.':mode==='live'?'Смотрите шоу и передавайте приветы.':'Смотрите повтор. Вспоминайте лучшие моменты.',radioTitle:'ИНВИТРО FM',radioText:'Включайте ИНВИТРО FM, чтобы поймать новогоднее настроение. Закажите песню, которая напоминает о хорошем, или передайте тёплый привет коллегам. Даже если мы в разных городах, любимая мелодия может собрать нас вместе.',gamesTitle:'ЗИМНИЕ ИГРЫ',ordersTitle:'СТОЛ ЗАКАЗОВ',ordersText:'Закажите песню для коллег в эфире ИНВИТРО FM.',ticketTitle:'Билет — ваш.\nДальше — шоу.',ticketText:''});
 export const defaultConfig:EventConfig={mode:'before',scheduleEnabled:false,liveAt:'2026-12-23T12:00:00+03:00',afterAt:'2026-12-23T15:00:00+03:00',opener:'https://d2ol7oe51mr4n9.cloudfront.net/user_3JjVf2L0YgtzquO5jhpkfXv0KBF/c5405509-6f3b-4177-aea1-3c4a814156c2.mp4',liveUrl:'',replayUrl:'',radioUrl:'https://m1m128.hostingradio.ru:8074/invitro.m1m128.mp3',scenes:{before:scene('before'),live:scene('live'),after:scene('after')},winners:[]};
 // Saved drafts can still contain the original default copy.
 export function updateSceneCopy(config: EventConfig): EventConfig {
@@ -14,6 +14,8 @@ export function updateSceneCopy(config: EventConfig): EventConfig {
     const current = config.scenes[phase];
     const defaults = defaultConfig.scenes[phase];
     if (phase === 'before' && ['Вся команда на одной волне','Вся команда.\nНа одной волне.'].includes(current.intro)) current.intro = defaults.intro;
+    if (phase === 'before' && current.mediaText === 'Две студии. Один праздник.') current.mediaText = defaults.mediaText;
+    if (current.radioText === 'Слушайте. Поздравляйте. Заказывайте.') current.radioText = defaults.radioText;
     if (current.gamesTitle === 'ВАШ ВЫХОД.\nВАША ИГРА.') current.gamesTitle = defaults.gamesTitle;
     if (current.ordersTitle === 'ВАША ПЕСНЯ.\nНАШ ЭФИР.') current.ordersTitle = defaults.ordersTitle;
     if (current.ordersText === 'Сыграли? Выберите, что прозвучит дальше.') current.ordersText = defaults.ordersText;
@@ -29,4 +31,21 @@ export function updateSceneCopy(config: EventConfig): EventConfig {
   return config;
 }
 export function activePhase(c:EventConfig,now=Date.now()):Phase{if(!c.scheduleEnabled)return c.mode;if(now>=Date.parse(c.afterAt))return 'after';if(now>=Date.parse(c.liveAt))return 'live';return 'before'}
+
+const LIVE_POLL_MS = 5_000;
+const FAST_POLL_WINDOW_MS = 2 * 60_000;
+
+export function eventPollDelay(config: EventConfig, mode: Phase, serverTime: number) {
+  if (mode === 'after') return 60_000;
+  const interval = mode === 'live' ? LIVE_POLL_MS : 30_000;
+  if (!config.scheduleEnabled) return interval;
+
+  const remaining = Date.parse(mode === 'live' ? config.afterAt : config.liveAt) - serverTime;
+  if (!Number.isFinite(remaining)) return interval;
+  if (mode === 'live' || remaining <= FAST_POLL_WINDOW_MS) {
+    return Math.max(250, Math.min(LIVE_POLL_MS, remaining));
+  }
+  return Math.min(interval, Math.max(250, remaining - FAST_POLL_WINDOW_MS));
+}
+
 export function mediaURL(v:string){if(!v)return true;if(v.startsWith('/api/event/media/'))return true;try{return new URL(v).protocol==='https:'}catch{return false}}

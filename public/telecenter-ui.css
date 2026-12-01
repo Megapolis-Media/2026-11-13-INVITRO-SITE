@@ -37,11 +37,11 @@
  transition:background-color .16s,border-color .16s,box-shadow .16s;
 }
 #telecenter [data-ui-action="solid"],
-#telecenter [data-ui-action][aria-pressed="true"]:not(.ball-switch),
+#telecenter [data-ui-action][aria-pressed="true"],
 #telecenter [data-ui-action][aria-selected="true"] {
  --action-bg:var(--ui-solid);--action-ink:white;--action-line:var(--ui-solid);
 }
-#telecenter [data-ui-action="accent"] {--action-bg:var(--ui-orange);--action-ink:#301607;--action-line:#ed6119}
+#telecenter [data-ui-action="accent"] {--action-bg:var(--ui-orange);--action-ink:white;--action-line:#ed6119}
 #telecenter [data-ui-action="icon"],#telecenter [data-ui-action="key"] {width:var(--ui-control);padding:0;flex-shrink:0}
 #telecenter [data-ui-action="icon"] {font-size:1.375rem}
 #telecenter [data-ui-action="option"] {justify-content:space-between;text-align:start}
@@ -51,6 +51,17 @@
  content:'';width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-2px) rotate(45deg);margin-inline-start:4px;
 }
 #telecenter details[open]>[data-ui-action="disclosure"]::after {transform:translateY(2px) rotate(225deg)}
+@supports (interpolate-size:allow-keywords) and selector(details::details-content) {
+ @media(prefers-reduced-motion:no-preference) {
+  #telecenter details::details-content {
+   interpolate-size:allow-keywords;
+   block-size:0;overflow:clip;opacity:0;
+   transition:block-size 320ms cubic-bezier(.22,1,.36,1),opacity 220ms ease,content-visibility 320ms allow-discrete;
+  }
+  #telecenter details[open]::details-content {block-size:auto;opacity:1}
+  #telecenter [data-ui-action="disclosure"]::after {transition:transform 320ms cubic-bezier(.22,1,.36,1)}
+ }
+}
 #telecenter [data-ui-action] svg,#telecenter :is(#radio,#promo) [data-ui-action] svg {
  width:var(--ui-icon);height:var(--ui-icon);flex-shrink:0;stroke-width:1.8;
 }
@@ -170,7 +181,14 @@
 #telecenter .ny-site #orders {
  grid-template-areas:"deck heading" "deck request";row-gap:14px;align-content:center;
 }
-#telecenter .ny-site #orders[hidden] {display:none}
+#telecenter .orders-disclosure {display:grid;grid-template-rows:0fr;opacity:0}
+#telecenter .orders-disclosure[data-open="true"] {grid-template-rows:1fr;opacity:1}
+#telecenter .orders-clip {min-height:0;overflow:hidden}
+@media(prefers-reduced-motion:no-preference) {
+ #telecenter .orders-disclosure {
+  transition:grid-template-rows 440ms cubic-bezier(.22,1,.36,1),opacity 260ms ease;
+ }
+}
 #telecenter #orders-title {scroll-margin-top:16px}
 #telecenter #orders .kv-order-deck>video {width:100%;height:100%;display:block;object-fit:cover}
 #telecenter #orders .orders-heading {grid-area:heading;align-self:end;min-width:0}
@@ -200,14 +218,14 @@
 #telecenter #tickets .ticket-print figcaption {margin:0 0 7px;color:var(--ui-muted);font:650 .8125rem/1.25 var(--ui-font)}
 #telecenter .ny-site #ticket-count {padding-block:clamp(16px,2.5vw,36px)}
 @media(prefers-reduced-motion:no-preference) {
- #telecenter .ny-site[data-ball-motion="on"] .ticket-cta:not(:hover,:focus-visible,:active) {
+ #telecenter .ny-site .ticket-cta:not(:hover,:focus-visible,:active) {
   animation:ticket-cta-pulse 3s ease-out infinite;
  }
 }
 @keyframes ticket-cta-pulse {
- 0%, 100% {box-shadow:0 0 0 0 rgb(255 101 11 / 0)}
- 12% {box-shadow:0 0 0 2px rgb(255 101 11 / .42)}
- 45% {box-shadow:0 0 0 10px rgb(255 101 11 / 0)}
+ 0%, 100% {scale:1;box-shadow:0 0 0 0 rgb(255 101 11 / 0)}
+ 12% {scale:1.025;box-shadow:0 0 0 2px rgb(255 101 11 / .42)}
+ 45% {scale:1;box-shadow:0 0 0 10px rgb(255 101 11 / 0)}
 }
 #telecenter #ticket-count .ticket-count {
  display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:2px;
@@ -217,7 +235,6 @@
 #telecenter #ticket-count .ticket-score-preview {
  position:absolute;inset:0;display:flex;justify-content:center;align-items:center;color:var(--ui-ink);
 }
-#telecenter #ticket-count .registration-counter.is-ready .ticket-score-preview {display:none}
 #telecenter #ticket-count .ticket-score-preview img {width:32%;height:auto;margin-right:-5.5%;position:relative;z-index:1;filter:drop-shadow(0 3px 1px #00556425)}
 #telecenter #ticket-count .ticket-score-panel {
  display:grid;justify-items:center;gap:1.15cqw;width:62%;box-sizing:border-box;padding:1.7cqw 2.45cqw;
@@ -272,7 +289,6 @@
 }
 #telecenter .ny-dock>[data-ui-action] {flex:0 0 auto;white-space:nowrap}
 #telecenter .ny-site .ny-dock-track {padding-inline:4px 8px}
-#telecenter .ny-dock .ball-switch[aria-pressed=true] {--action-line:#127789}
 #telecenter .format-review header {background:#edf7f8;border-color:var(--ui-line);gap:var(--ui-gap)}
 #telecenter .format-review :is(nav,.actions) {gap:4px}
 #telecenter .format-review select[data-ui-action] {appearance:auto}
@@ -346,6 +362,10 @@
 #telecenter .ny-site :is(#home #kv-title,:is(#tickets,#radio,#promo,#games,#orders,#winners) h2) {text-transform:uppercase}
 #telecenter .ny-site .set-copy {container-type:inline-size}
 #telecenter #home #kv-title,#telecenter .ny-site .set-copy>h1 {font-size:clamp(25px,12.5cqi,105px);line-height:1.02}
+#telecenter .ny-site #home .set-copy {
+ display:flex;flex-direction:column;align-items:flex-start;gap:clamp(16px,2.1vw,30px);
+}
+#telecenter .ny-site #home .set-copy :is(h1,.set-intro) {margin:0}
 #telecenter #home .hero-title-wave {white-space:nowrap}
 @media(prefers-reduced-motion:no-preference) {
  #telecenter #home .hero-title-wave>span {

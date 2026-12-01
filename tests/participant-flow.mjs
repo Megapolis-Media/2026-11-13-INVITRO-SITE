@@ -15,6 +15,8 @@ const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKi
 // The real application modules run together; only platform bindings and bundled assets are local fixtures.
 const entries = {
  'lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
+ 'lib/mail/transport':'transport','lib/mail/templates':'templates','app/api/admin/route':'admin',
+ 'app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
  'lib/broadcast/server':'broadcast-server','app/api/messages/route':'messages','app/api/studio/route':'studio',
@@ -22,6 +24,7 @@ const entries = {
 };
 for(const [source,target] of Object.entries(entries)){
  let js=compile(await fs.readFile(source+'.ts','utf8'));
+ js=js.replace("import('nodemailer')", "import('./smtp.mjs')");
  js=js.replace(/from (['"])([^'"]+)\1/g,(match,quote,id)=>{
   if(id==='cloudflare:workers')return "from './env.mjs'";
   if(id==='virtual:invitro-typography')return "from './font.mjs'";
@@ -34,6 +37,9 @@ for(const [source,target] of Object.entries(entries)){
 }
 await fs.writeFile(path.join(dir,'env.mjs'),'export const env=globalThis.__testEnv;');
 await fs.writeFile(path.join(dir,'font.mjs'),"export const ticketFontCSS='';");
+await fs.writeFile(path.join(dir,'smtp.mjs'), `export default {createTransport(options) {
+ return {sendMail(message) {return globalThis.__testSmtp(options,message)}, close() {}};
+}};`);
 const brandWordmark='data:image/svg+xml;base64,'+(await fs.readFile('lib/assets/brand-invitro-ru.svg')).toString('base64');
 await fs.writeFile(path.join(dir,'brand-wordmark.mjs'),`export default ${JSON.stringify(brandWordmark)};`);
 await fs.writeFile(path.join(dir,'image.mjs'),"export default 'data:image/jpeg;base64,';");
@@ -57,11 +63,13 @@ try{
  await call('code',{email:'person@company.test'});
  const verified=await call('verify',{email:'person@company.test',code:lastCode});assert.equal(verified.status,200);session=verified.cookie.split(';')[0];assert.match(verified.cookie,/HttpOnly; Secure; SameSite=Lax/);
  assert.equal((await call('verify',{email:'person@company.test',code:lastCode})).status,400,'OTP single-use');
- const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(p.status,200);assert.equal(p.value.tickets.length,1);assert.equal(p.value.number,'01000');
+ const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(p.status,200);assert.equal(p.value.tickets.length,1);assert.equal(p.value.number,'1-111');
  const download=await GET(new Request('https://test.invalid/api/participant?ticket='+p.value.tickets[0].id,{headers:{Cookie:session}}));
  assert.equal(download.status,200);
- assert.ok((await download.text()).includes(brandWordmark),'Standalone ticket embeds the Cyrillic brand vector');
- const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(again.value.tickets[0].id,1);assert.equal(sql.prepare('SELECT seq FROM sqlite_sequence WHERE name=?').get('tickets').seq,1,'Retry must not burn ticket numbers');
+ const downloadedSvg=await download.text();
+ assert.ok(downloadedSvg.includes(brandWordmark),'Standalone ticket embeds the Cyrillic brand vector');
+ assert.match(downloadedSvg,/>1-111<\/text>/,'The printed number separates the group with a hyphen');
+ const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(again.value.tickets[0].id,112);assert.equal(sql.prepare('SELECT seq FROM sqlite_sequence WHERE name=?').get('tickets').seq,112,'Retry must not burn ticket numbers');
  assert.equal((await call('reward')).status,400,'No unearned ticket');
  async function play(body,cookie=session){
   const response=await games.POST(new Request('https://test.invalid/api/games',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:cookie},body:JSON.stringify(body)}));
@@ -115,31 +123,170 @@ try{
   assert.equal(result.profile.tickets.length,i===playable.yak.length-1?2:1,'Only completing both games awards the second ticket');
   clock+=61000;
  }
- const repeat=await call('reward');assert.equal(repeat.value.tickets.length,2);assert.equal(sql.prepare('SELECT seq FROM sqlite_sequence WHERE name=?').get('tickets').seq,2,'Second ticket is idempotent');
+ const repeat=await call('reward');assert.equal(repeat.value.tickets.length,2);assert.equal(sql.prepare('SELECT seq FROM sqlite_sequence WHERE name=?').get('tickets').seq,113,'Second ticket is idempotent');
  const form=new FormData();form.set('file',new File([new Uint8Array([137,80,78,71])],'photo.png',{type:'image/png'}));form.set('kind','photo');form.set('consent','true');const up=await POST(new Request('https://test.invalid/api/participant',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:session},body:form}));assert.equal(up.status,200);const media=await up.json();assert.equal(objects.size,1);assert.equal((await GET(new Request('https://test.invalid/api/participant?media='+media.id,{headers:{Cookie:session}}))).status,200);assert.equal((await GET(new Request('https://test.invalid/api/participant?media='+media.id))).status,401,'Files are private');
  assert.equal((await call('message',{kind:'greeting',recipient:'Команда',body:'С Новым годом!',mediaId:media.id})).status,200);assert.equal((await call('deleteMedia',{id:media.id})).status,200);assert.equal(objects.size,0);
- assert.equal((await call('contact',{email:'reply@example.test',body:'Тест обращения',recipient:'Поддержка'},'')).status,200,'Support works before sign-in');
- await call('logout');assert.equal((await GET(new Request('https://test.invalid/api/participant',{headers:{Cookie:session}}))).status,401,'Logout revokes session');
- // Guests can send text or a recording without a participant session.
- let sentMail=[];globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');sentMail.push(JSON.parse(init.body));return new Response('{"id":"test-mail"}',{status:200})};
- async function broadcast(values={},origin='https://test.invalid',ip='broadcast-test') {const form=new FormData();const base={id:crypto.randomUUID(),kind:'greeting',name:'Тестовый коллега',position:'Редактор',recipient:'Команда',body:'С Новым годом!',consent:'true',...values};for(const [key,value] of Object.entries(base))form.set(key,value);const r=await messagesRoute.POST(new Request('https://test.invalid/api/messages',{method:'POST',headers:{Origin:origin,'cf-connecting-ip':ip},body:form}));return{status:r.status,value:await r.json()};}
- assert.equal((await broadcast({},'https://evil.invalid')).status,403,'Guest forms enforce origin');
- assert.equal((await broadcast({consent:'false'})).status,400,'Consent required');
- assert.equal((await broadcast({body:''})).status,400,'Empty greeting rejected');
- assert.equal((await broadcast({agglomeration:'  '})).status,400,'Blank greeting agglomeration is rejected when submitted');
- assert.equal((await broadcast({agglomeration:'а'.repeat(121)})).status,400,'Greeting agglomeration length is validated');
- const guestId=crypto.randomUUID(),guest=await broadcast({id:guestId,agglomeration:'  Беларусь  '});assert.equal(guest.status,200);assert.equal(guest.value.delivery,'editor');assert.equal((await broadcast({id:guestId})).status,200);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM broadcast_posts WHERE id=?').get(guestId).n,1,'Guest retry is idempotent');
- const recorded=await broadcast({body:'',file:new File([new Uint8Array([1,2,3,4])],'voice.webm',{type:'audio/webm'})});assert.equal(recorded.status,200);assert.equal(objects.size,1,'Guest recording saved privately');
- const rec=sql.prepare('SELECT media_id FROM broadcast_posts WHERE id=?').get(recorded.value.id);assert.equal((await GET(new Request('https://test.invalid/api/participant?media='+rec.media_id))).status,401);
- delete bindings.RESEND_API_KEY;const queued=await broadcast({kind:'postcard',template:'snow-mail',email:'colleague@company.test'});assert.equal(queued.status,200);assert.equal(queued.value.delivery,'queued','No false delivery without configured mail');assert.equal(sentMail.length,0);
- bindings.RESEND_API_KEY='test-only-transport';const cardId=crypto.randomUUID();const card=await broadcast({id:cardId,kind:'postcard',template:'warm-radio',email:'colleague@company.test',body:'<script>alert(1)</script> С праздником!'});assert.equal(card.value.delivery,'sent');assert.equal(sentMail.length,1);assert.ok(sentMail[0].html.includes('&lt;script&gt;'));assert.ok(!sentMail[0].html.includes('<script>'),'Mail escapes user HTML');
- await broadcast({id:cardId,kind:'postcard',template:'warm-radio',email:'colleague@company.test'});assert.equal(sentMail.length,1,'Retry cannot send a second mail');
- const failingId=crypto.randomUUID();globalThis.fetch=async()=>new Response('{}',{status:503});assert.equal((await broadcast({id:failingId,kind:'postcard',template:'space-new-year',email:'colleague@company.test'})).value.delivery,'queued','Transport failure preserves queued card');
- assert.equal((await broadcast()).status,429,'Guest rate limit includes recordings and postcards');
+ const contact={email:'reply@example.test',body:'Тест обращения',recipient:'Поддержка'};
+ assert.equal((await call('contact',contact,'')).status,401,'Guest contact requires sign-in');
+ assert.equal((await call('message',{kind:'greeting',body:'Тест'},'')).status,401,'Guest message requires sign-in');
+ assert.equal((await POST(new Request('https://test.invalid/api/participant',{method:'POST',headers:{Origin:'https://test.invalid'},body:form}))).status,401,'Guest upload requires sign-in');
+ for(let i=0;i<5;i++)assert.equal((await call('contact',contact)).status,200);
+ assert.equal((await call('contact',contact)).status,429);
+ const owner=sql.prepare("SELECT id FROM participants WHERE email='person@company.test'").get().id;
+ assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM messages WHERE kind='support' AND user=?").get(owner).n,5);
+ let sentMail=[];
+ globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');sentMail.push(JSON.parse(init.body));return new Response('{"id":"test-mail"}',{status:200})};
+ async function broadcast(values={},cookie=session,ip='broadcast-test',origin='https://test.invalid'){
+  const form=new FormData();
+  const base={id:crypto.randomUUID(),kind:'greeting',name:'Тестовый коллега',position:'Редактор',recipient:'Команда',body:'С Новым годом!',consent:'true',...values};
+  for(const [key,value] of Object.entries(base))form.set(key,value);
+  const r=await messagesRoute.POST(new Request('https://test.invalid/api/messages',{method:'POST',headers:{Origin:origin,Cookie:cookie,'cf-connecting-ip':ip},body:form}));
+  return {status:r.status,value:await r.json()};
+ }
+ const order={kind:'order',track:'Исполнитель — Песня',recipient:'Редактор радио',body:'Для команды'};
+ const postcard={kind:'postcard',template:'snow-mail',email:'colleague@company.test'};
+ const audio=new File([new Uint8Array([1,2,3,4])],'voice.webm',{type:'audio/webm'});
+ const photo=new File([new Uint8Array([137,80,78,71])],'photo.png',{type:'image/png'});
+ const video=new File([new Uint8Array([1,2,3,4])],'clip.mp4',{type:'video/mp4'});
+ assert.equal((await broadcast({},'','','https://evil.invalid')).status,403);
+ for(const values of [{},postcard,{track:order.track},{file:photo},{file:audio},{file:video},{...order,file:video}]){
+  assert.equal((await broadcast(values,'')).status,401,'Guest submission is rejected before storing');
+ }
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM broadcast_posts').get().n,0);
+ assert.equal(objects.size,0);
+ const orderId=crypto.randomUUID();
+ assert.equal((await broadcast({...order,id:orderId},'')).status,200);
+ assert.equal((await broadcast({...order,id:orderId},'')).status,200);
+ assert.equal(sql.prepare('SELECT user FROM broadcast_posts WHERE id=?').get(orderId).user,null);
+ for(let i=0;i<4;i++)assert.equal((await broadcast({...order,kind:'greeting'},'')).status,200,'Existing song-order payload remains accepted');
+ assert.equal((await broadcast(order,'')).status,429,'Guest song orders retain per-IP limit');
+ assert.equal((await broadcast({consent:'false'})).status,400);
+ assert.equal((await broadcast({body:''})).status,400);
+ assert.equal((await broadcast({agglomeration:'  '})).status,400);
+ const greetingId=crypto.randomUUID();
+ assert.equal((await broadcast({id:greetingId,agglomeration:'  Беларусь  '})).status,200);
+ assert.equal((await broadcast({id:greetingId,agglomeration:'Беларусь'},session,'new-ip')).status,200);
+ assert.equal(sql.prepare('SELECT user FROM broadcast_posts WHERE id=?').get(greetingId).user,owner);
+ const recorded=await broadcast({body:'',file:audio});
+ assert.equal(recorded.status,200);
+ assert.equal((await broadcast({file:photo})).status,200);
+ assert.equal((await broadcast({file:video})).status,200);
+ assert.equal(objects.size,3);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM media WHERE user=?').get(owner).n,3);
+ const rec=sql.prepare('SELECT media_id FROM broadcast_posts WHERE id=?').get(recorded.value.id);
+ assert.equal((await GET(new Request('https://test.invalid/api/participant?media='+rec.media_id))).status,401);
+ const cardId=crypto.randomUUID();
+ const card=await broadcast({...postcard,id:cardId,body:'<script>alert(1)</script> С праздником!'});
+ assert.equal(card.value.delivery,'sent');
+ assert.equal(sentMail.length,1);
+ assert.ok(sentMail[0].html.includes('&lt;script&gt;'));
+ assert.ok(!sentMail[0].html.includes('<script>'));
+ assert.equal((await broadcast({...postcard,id:cardId})).status,200);
+ assert.equal(sentMail.length,1);
+ assert.equal((await broadcast({},session,'different-ip')).status,429,'Changing IP cannot reset the signed-in quota');
+ clock+=3600001;
+ delete bindings.RESEND_API_KEY;
+ const queued=await broadcast(postcard);
+ assert.equal(queued.value.delivery,'queued');
+ bindings.RESEND_API_KEY='test-only-transport';
+ globalThis.fetch=async()=>new Response('{}',{status:503});
+ assert.equal((await broadcast({...postcard,template:'space-new-year'})).value.delivery,'queued');
  assert.equal((await studioRoute.GET(new Request('https://test.invalid/api/studio'))).status,403,'Queue is not public');
- bindings.STUDIO_ACCESS_TOKEN='test-editor';const studio=await studioRoute.GET(new Request('https://test.invalid/api/studio',{headers:{Authorization:'Bearer test-editor'}}));assert.equal(studio.status,200);const studioData=await studio.json();assert.equal(studioData.posts.length,5);assert.equal(studioData.posts.find(p=>p.id===guestId).agglomeration,'Беларусь','Editor sees the saved agglomeration after a retry');assert.ok(studioData.posts.every(p=>!('ip' in p)));
- const studioMedia=await studioRoute.GET(new Request('https://test.invalid/api/studio?media='+rec.media_id,{headers:{Authorization:'Bearer test-editor'}}));assert.equal(studioMedia.status,200);assert.equal(studioMedia.headers.get('Content-Type'),'audio/webm');assert.deepEqual(new Uint8Array(await studioMedia.arrayBuffer()),new Uint8Array([1,2,3,4]),'Editor can retrieve the private recording');
- globalThis.fetch=async()=>new Response('{}',{status:200});const retry=await studioRoute.POST(new Request('https://test.invalid/api/studio',{method:'POST',headers:{Authorization:'Bearer test-editor',Origin:'https://test.invalid','Content-Type':'application/json'},body:JSON.stringify({id:queued.value.id})}));assert.equal((await retry.json()).delivery,'sent','Editor can dispatch queued postcards');
- console.log('PASS: public text/voice, consent, idempotency, private files, postcard queue, escaped mail, delivery failures, editor dispatch and rate limit.');
+ bindings.STUDIO_ACCESS_TOKEN='test-editor';
+ const studio=await studioRoute.GET(new Request('https://test.invalid/api/studio',{headers:{Authorization:'Bearer test-editor'}}));
+ assert.equal(studio.status,200);
+ const studioData=await studio.json();
+ assert.equal(studioData.posts.length,12);
+ assert.equal(studioData.posts.find(p=>p.id===greetingId).agglomeration,'Беларусь');
+ assert.ok(studioData.posts.every(p=>!('ip' in p)));
+ const studioMedia=await studioRoute.GET(new Request('https://test.invalid/api/studio?media='+rec.media_id,{headers:{Authorization:'Bearer test-editor'}}));
+ assert.equal(studioMedia.status,200);
+ assert.equal(studioMedia.headers.get('Content-Type'),'audio/webm');
+ assert.deepEqual(new Uint8Array(await studioMedia.arrayBuffer()),new Uint8Array([1,2,3,4]));
+ globalThis.fetch=async()=>new Response('{}',{status:200});
+ const retry=await studioRoute.POST(new Request('https://test.invalid/api/studio',{method:'POST',headers:{Authorization:'Bearer test-editor',Origin:'https://test.invalid','Content-Type':'application/json'},body:JSON.stringify({id:queued.value.id})}));
+ assert.equal((await retry.json()).delivery,'sent');
+ await call('logout');
+ assert.equal((await broadcast({},session)).status,401,'Revoked session cannot submit');
+ const control=await import(path.join(dir,'control.mjs'));
+ const search=async(query,authorized=true)=>{
+  const response=await control.GET(new Request('https://test.invalid/api/control?'+query,
+   {headers:authorized?{Authorization:'Bearer test-editor'}:{}}));
+  return {status:response.status,data:await response.json()};
+ };
+ for(const [index,id] of [6023,6203,6221,6249,6429,7429,7001,10112].entries()){
+  const user='draw-fixture-'+index;
+  sql.prepare('INSERT INTO participants(id,email,first,last,created) VALUES(?,?,?,?,?)').run(user,user+'@company.test','Тест','Розыгрыш',clock);
+  sql.prepare('INSERT INTO tickets(id,user,kind,created) VALUES(?,?,?,?)').run(id,user,'registration',clock);
+ }
+ assert.equal((await search('drawn=07-428',false)).status,401);
+ for(const input of ['07-428','07428','7-824']){
+  const result=await search('drawn='+input);
+  assert.equal(result.status,200);
+  assert.deepEqual(result.data.matches.map(row=>row.number),['7-248','7-428']);
+ }
+ assert.deepEqual((await search('drawn=07-022')).data.matches.map(row=>row.number),['7-022','7-202','7-220']);
+ assert.deepEqual((await search('drawn=08-000')).data.matches.map(row=>row.number),['8-000']);
+ assert.deepEqual((await search('drawn=07-999')).data.matches,[]);
+ assert.equal((await search('drawn=00-428')).status,400);
+ assert.equal((await search('ticket=07-428')).data.number,'7-428','Exact lookup still returns one ticket');
+ assert.equal((await search('ticket=11-111')).data.number,'11-111');
+ assert.equal((await search('ticket=1-111')).data.number,'1-111');
+ assert.equal((await search('ticket=07-824')).status,404,'Exact lookup does not fall back to issued permutations');
+
+ const admin=await import(path.join(dir,'admin.mjs'));
+ const authHeaders={Authorization:'Bearer test-editor'};
+ const adminReady=async()=>(await (await admin.GET(new Request('https://test.invalid/api/admin',{headers:authHeaders}))).json()).mailReady;
+ globalThis.fetch=async (url,init)=>{
+  assert.equal(url,'https://api.resend.com/emails');
+  lastCode=JSON.parse(init.body).text.match(/код: (\d{6})/)[1];
+  return new Response('{}');
+ };
+ const legacyEmail='legacy-mail@company.test';
+ assert.equal((await call('code',{email:legacyEmail})).status,200);
+ const legacyCode=lastCode;
+ bindings.SMTP_USER='test-smtp-user';
+ assert.equal(await adminReady(),false,'Incomplete SMTP credentials must not select Resend');
+ bindings.SMTP_PASSWORD='test-smtp-password';
+ bindings.MAIL_OTP_SECRET='test-project-secret';
+ assert.equal(await adminReady(),true);
+ assert.equal((await call('verify',{email:legacyEmail,code:legacyCode})).status,200,'In-flight Resend codes survive the switch');
+ delete bindings.RESEND_API_KEY;
+ assert.equal(await adminReady(),true,'SMTP and a project OTP secret suffice for registration');
+ globalThis.fetch=async()=>{throw new Error('SMTP must not fall through to Resend')};
+ const smtpMessages=[];
+ let rejectSmtp=true;
+ globalThis.__testSmtp=async(options,message)=>{
+  assert.equal(options.host,'smtp.go2.unisender.ru');
+  assert.equal(options.port,587);
+  assert.equal(options.secure,false);
+  assert.equal(options.requireTLS,true);
+  assert.equal(options.tls.servername,options.host);
+  assert.equal(options.auth.pass,'test-smtp-password');
+  assert.equal(message.from,bindings.MAIL_FROM);
+  smtpMessages.push(message);
+  return rejectSmtp?{accepted:[],rejected:[message.to]}:{accepted:[message.to],rejected:[]};
+ };
+ const smtpEmail='smtp@company.test';
+ assert.equal((await call('code',{email:smtpEmail})).status,503,'SMTP rejection does not report successful sending');
+ rejectSmtp=false;
+ assert.equal((await call('code',{email:smtpEmail})).status,200,'Failed SMTP sends release the code for retry');
+ const {text:otpText}=smtpMessages.at(-1);
+ const smtpProfile=await call('verify',{email:smtpEmail,code:otpText.match(/код: (\d{6})/)[1]});
+ assert.equal(smtpProfile.status,200);
+ const smtpSession=smtpProfile.cookie.split(';')[0];
+ const smtpTicket=await call('profile',{first:'Тест',last:'Почта',agglomeration:'Юг',consent:true},smtpSession);
+ assert.equal(smtpTicket.value.tickets.length,1);
+ const ticketMessage=smtpMessages.at(-1);
+ assert.match(ticketMessage.messageId,/^<ticket-\d+-\d+@invitrotv\.ru>$/);
+ assert.equal(ticketMessage.attachments[0].encoding,'base64');
+ assert.match(Buffer.from(ticketMessage.attachments[0].content,'base64').toString('utf8'),/<svg/);
+ const studioWithSmtp=await studioRoute.GET(new Request('https://test.invalid/api/studio',{headers:authHeaders}));
+ assert.equal((await studioWithSmtp.json()).mailReady,true);
+ const smtpCard=await broadcast({kind:'postcard',template:'warm-radio',email:'colleague@company.test'},smtpSession,'smtp-test');
+ assert.equal(smtpCard.value.delivery,'sent');
+ assert.match(smtpMessages.at(-1).html,/УТРЕННЯЯ ПОЧТА/);
+ console.log('PASS: SMTP readiness, legacy OTP, accepted and rejected codes, SVG ticket and postcard.');
+ console.log('PASS: confirmed-account text and media, guest song orders, per-user limits, idempotency, private files and postcard delivery.');
  console.log('PASS: mail gate, domains, CSRF, OTP replay, sessions, profile, ticket idempotency, completion of both studios, two-ticket cap, private media, greetings, support and logout.');
-}finally{Date.now=actualNow;globalThis.fetch=actualFetch;sql.close();await fs.rm(dir,{recursive:true,force:true});delete globalThis.__testEnv}
+}finally{Date.now=actualNow;globalThis.fetch=actualFetch;sql.close();await fs.rm(dir,{recursive:true,force:true});delete globalThis.__testEnv;delete globalThis.__testSmtp}

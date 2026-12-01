@@ -1,0 +1,95 @@
+import type SMTPTransport from 'nodemailer/lib/smtp-transport';
+
+export type MailSettings = {
+  MAIL_FROM?: string;
+  SMTP_USER?: string;
+  SMTP_PASSWORD?: string;
+  RESEND_API_KEY?: string;
+  MAIL_OTP_SECRET?: string;
+  EMPLOYEE_EMAIL_DOMAINS?: string;
+};
+
+type Message = {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  idempotencyKey?: string;
+  attachments?: { filename: string; content: string; contentType: string }[];
+};
+
+function transport(config: MailSettings) {
+  const from = config.MAIL_FROM?.trim();
+  if (!from) return null;
+  if (config.SMTP_USER || config.SMTP_PASSWORD) {
+    const user = config.SMTP_USER?.trim();
+    const pass = config.SMTP_PASSWORD;
+    return user && pass ? { provider: 'smtp' as const, from, auth: { user, pass } } : null;
+  }
+  return config.RESEND_API_KEY ? { provider: 'resend' as const, from, key: config.RESEND_API_KEY } : null;
+}
+
+export const mailConfigured = (config: MailSettings) => transport(config) !== null;
+export const mailCodeSecret = (config: MailSettings) => config.MAIL_OTP_SECRET || config.RESEND_API_KEY;
+export const registrationMailConfigured = (config: MailSettings) => Boolean(
+  mailConfigured(config) && mailCodeSecret(config) && config.EMPLOYEE_EMAIL_DOMAINS?.trim(),
+);
+
+export async function sendMail(config: MailSettings, { idempotencyKey, attachments, ...message }: Message) {
+  const selected = transport(config);
+  if (!selected) throw new Error('Mail is not configured');
+  if (selected.provider === 'smtp') {
+    const { default: nodemailer } = await import('nodemailer');
+    const { createConnection } = await import('node:net');
+    const host = 'smtp.go2.unisender.ru';
+    const port = 587;
+    const connectionTimeout = 5000;
+    const options: SMTPTransport.Options = {
+      host, port, secure: false, requireTLS: true,
+      tls: { servername: host, minVersion: 'TLSv1.2' },
+      auth: selected.auth,
+      connectionTimeout, greetingTimeout: 5000, socketTimeout: 10000,
+      disableFileAccess: true, disableUrlAccess: true,
+      getSocket(_options, callback) {
+        // Use the runtime's TCP resolver. Nodemailer still negotiates and verifies STARTTLS.
+        const connection = createConnection({ host, port });
+        const timer = setTimeout(() => connection.destroy(new Error('SMTP connection timed out')), connectionTimeout);
+        const onError = (error: Error) => {
+          clearTimeout(timer);
+          callback(error, {});
+        };
+        connection.once('error', onError);
+        connection.once('connect', () => {
+          clearTimeout(timer);
+          connection.removeListener('error', onError);
+          callback(null, { connection });
+        });
+      },
+    };
+    const client = nodemailer.createTransport(options);
+    try {
+      const result = await client.sendMail({
+        ...message, from: selected.from,
+        headers: { 'X-UNISENDER-GO': '{"global_language":"ru","track_links":0,"track_read":0}' },
+        messageId: idempotencyKey ? `<${idempotencyKey}@invitrotv.ru>` : undefined,
+        attachments: attachments?.map(attachment => ({ ...attachment, encoding: 'base64' })),
+      });
+      if (!result.accepted.length || result.rejected.length) throw new Error('Mail recipient rejected');
+      return;
+    } finally {
+      client.close();
+    }
+  }
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${selected.key}`, 'Content-Type': 'application/json',
+  };
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers, signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({
+      ...message, from: selected.from, to: [message.to],
+      attachments: attachments?.map(({ filename, content }) => ({ filename, content })),
+    }),
+  });
+  if (!response.ok) throw new Error('Mail was not accepted');
+}

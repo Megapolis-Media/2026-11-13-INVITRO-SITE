@@ -15,20 +15,16 @@
 
 .registration-counter{position:relative;width:100%;aspect-ratio:2.5;max-height:540px;min-height:180px;background:#fff;isolation:isolate}
 
-.registration-counter canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 
-.registration-counter-fallback{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;color:#005564;background:white}
 
-.registration-counter-fallback>span{font:700 14px/1.4 var(--iv-body);letter-spacing:.08em}
 
-.registration-counter-fallback strong{font:800 clamp(48px,9vw,140px)/1 var(--iv-body);color:#00acc6;font-variant-numeric:tabular-nums}
 
-.registration-counter.is-ready .registration-counter-fallback{display:none}
 
 .registration-counter-status{font-size:13px!important;line-height:1.5;text-align:center;color:#56747c;margin:0 0 28px!important}
 .registration-counter{width:calc(100% + 6vw);margin-left:-3vw;aspect-ratio:2.15;min-height:180px}
 .registration-counter-status{font-size:12px!important;margin-bottom:22px!important}
-.registration-counter-fallback>span{font-size:12px}
-.ny-counter .registration-counter{width:100%;height:280px;position:relative}.ny-counter .registration-counter canvas{width:100%;height:100%;display:block}.participant-account select{width:100%;padding:14px;border:1px solid #b5cbd0;border-radius:10px;background:white;color:#102e3a}.account-tickets .button{margin:8px 8px 8px 0}
+.ny-counter .registration-counter{width:100%;height:280px;position:relative}.participant-account select{width:100%;padding:14px;border:1px solid #b5cbd0;border-radius:10px;background:white;color:#102e3a}.account-tickets .button{margin:8px 8px 8px 0}
 
 .ny-counter .registration-counter{margin-left:0;min-height:180px;aspect-ratio:auto}@media(max-width:600px){.ny-counter .registration-counter{height:210px}.account-tickets .button{display:inline-flex;max-width:100%}}
+
+#telecenter .participant-auth .auth-password-notice{margin:0;padding:12px 14px;border-inline-start:3px solid #b23131;border-radius:6px;background:#fff2f2;color:#8a2424;line-height:1.45}

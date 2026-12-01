@@ -36,12 +36,6 @@
 .ny-site:has(.kv-hero) .ny-header{padding-inline:max(4.8%,calc((100% - 1645px)/2));height:clamp(61px,8.8svh,100px)}
 @keyframes kv-living{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(var(--lift)) rotate(var(--tilt))}}
 .ny-site .ny-dock{z-index:42}
-.ny-site .ny-dock .ball-switch{position:relative;gap:6px;min-width:54px;font-weight:750;flex-shrink:0}
-.ball-switch .switch-glyph{position:relative;display:grid;place-items:center;line-height:1}
-.ny-site .ball-switch .switch-glyph svg{filter:none}
-.ball-switch .switch-glyph::after{content:"";position:absolute;right:-2px;bottom:-2px;width:6px;height:6px;border-radius:50%;background:#00aabe;outline:1.5px solid #edfeff}
-.ny-site .ny-dock .ball-switch[aria-pressed=false]{background:linear-gradient(155deg,#f7fafb,#d9e6e9);color:#46616c;box-shadow:inset 0 1px 2px #a6c2c980,0 3px 0 #9db8c0}
-.ball-switch[aria-pressed=false] .switch-glyph::after{width:22px;height:2px;background:#516d78;outline:1px solid #edf5f6;bottom:50%;right:50%;transform:translate(50%,50%) rotate(-48deg);border-radius:2px}
 .ny-site[data-ball-motion=on] .flight-world{display:block}.ny-site[data-ball-motion=on] .flight-orb:not([hidden]){display:block}
 .ny-site .flight-orb[hidden]{display:none}.ny-site .kv-radio .flight-contact{display:block}
 /* The receiver owns the lamp while on air, even with the entire ball layer off. */
@@ -68,8 +62,7 @@
 @media(max-width:700px){
  .ny-site .ny-dock{bottom:max(8px,env(safe-area-inset-bottom));width:min(525px,calc(100% - 16px));max-width:none;display:flex;align-items:stretch;gap:4px;padding:5px}
  .ny-site .ny-dock>button{min-width:0;min-height:51px;flex:1;padding:5px 2px;border-radius:12px;flex-direction:column;gap:4px}
- .ny-site .ny-dock>button>span:not(.switch-glyph){font-size:clamp(8px,2.2vw,11px);line-height:1.08;white-space:normal}
- .ny-site .ny-dock .ball-switch{min-width:44px;flex:0 0 12%}
+ .ny-site .ny-dock>button>span{font-size:clamp(8px,2.2vw,11px);line-height:1.08;white-space:normal}
 }
 @media(max-height:530px) and (orientation:landscape){
  .kv-hero{height:max(360px,100svh)}

@@ -40,10 +40,13 @@ if __name__ == '__main__':
         db.execute("INSERT INTO achievements VALUES('a','legacy','yak:w11',10,0)")
         db.execute("INSERT INTO achievements VALUES('b','legacy','yak',90,0)")
         db.execute("INSERT INTO game_rounds(id,user,game,question,solved,created,expires) VALUES('r','legacy','yak','w12',1,0,1)")
+        db.execute('INSERT INTO lottery_settings VALUES(1,1,13,0)')
+        db.execute("INSERT INTO tickets(id,user,kind,created) VALUES(1,'legacy','registration',0)")
         for f in migrations[completion_migration:]:
             db.executescript(f.read_text())
         assert db.execute('SELECT COUNT(*) FROM game_completions').fetchone()[0] == 2
-        db.execute('INSERT INTO lottery_settings VALUES(1,1,13,0)')
+        assert db.execute('SELECT groups FROM lottery_settings').fetchone()[0] == 13
+        assert db.execute("SELECT id FROM tickets WHERE user='legacy'").fetchone()[0] == 1
         for user in ('legacy', 'music', 'mixed', 'empty'):
             if user != 'legacy':
                 person(db, user)

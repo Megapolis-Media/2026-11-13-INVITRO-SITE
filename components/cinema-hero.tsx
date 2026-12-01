@@ -23,7 +23,7 @@ export default function CinemaHero({onTicket,ticketsVisible,allowFullMotion=fals
    </h1>
    {mode==='before'&&intro&&<p className="set-intro">{intro}</p>}
    {mode==='before'&&ticketsVisible
-    ? <a data-ui-action="accent" className="ny-button orange" href="#tickets">Забирайте билет — получайте приз</a>
+    ? <a data-ui-action="accent" className="ny-button orange ticket-cta" href="#tickets">Забирайте билет — получайте приз</a>
     : <button data-ui-action="accent" className="ny-button orange" onClick={onTicket}>{mode==='before'?'Получить билет':mode==='live'?'Смотреть эфир':'Смотреть повтор'}</button>}
   </div>
    <div className="set-art"><div className="set-tableau"><div className="set-breathe" data-hero-set="">

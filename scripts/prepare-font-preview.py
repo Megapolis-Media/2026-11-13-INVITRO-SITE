@@ -1,10 +1,8 @@
 """Prepare local Code Next preview assets from the supplied Roman, Italic and Bold fonts."""
 import argparse
-import json
 from pathlib import Path
 from shutil import copyfile
 
-from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
@@ -33,51 +31,6 @@ def make_faces(variable_file, bold_file, style):
                 copyfile(path, OUTPUT / f"ticket-{weight}.woff2")
 
 
-class OutlinePen(BasePen):
-    """Three.js stores the endpoint before control points for both curve commands."""
-    def __init__(self, glyph_set, scale):
-        super().__init__(glyph_set)
-        self.scale = scale
-        self.commands = []
-
-    def command(self, verb, *points):
-        self.commands.append(verb)
-        self.commands.extend(str(round(value * self.scale, 2)) for point in points for value in point)
-
-    def _moveTo(self, point):
-        self.command("m", point)
-
-    def _lineTo(self, point):
-        self.command("l", point)
-
-    def _qCurveToOne(self, control, end):
-        self.command("q", end, control)
-
-    def _curveToOne(self, control1, control2, end):
-        self.command("b", end, control1, control2)
-
-    def _closePath(self):
-        pass
-
-
-def make_geometry(bold_file):
-    with TTFont(bold_file) as font:
-        scale = 1000 / font["head"].unitsPerEm
-        shapes = font.getGlyphSet()
-        glyphs = {}
-        for code, name in font.getBestCmap().items():
-            glyph = shapes[name]
-            pen = OutlinePen(shapes, scale)
-            glyph.draw(pen)
-            glyphs[chr(code)] = {"ha": round(glyph.width * scale, 2), "o": " ".join(pen.commands)}
-        geometry = {"glyphs": glyphs, "familyName": font["name"].getDebugName(4),
-                    "resolution": 1000, "underlineThickness": font["post"].underlineThickness * scale,
-                    "boundingBox": {key: round(getattr(font["head"], key) * scale)
-                                    for key in ("yMin", "yMax")}}
-    (OUTPUT / "code-next-bold.typeface.json").write_text(
-        json.dumps(geometry, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("roman", "italic", "bold"):
@@ -86,4 +39,3 @@ if __name__ == "__main__":
     OUTPUT.mkdir(parents=True, exist_ok=True)
     make_faces(args.roman, args.bold, "normal")
     make_faces(args.italic, args.bold, "italic")
-    make_geometry(args.bold)

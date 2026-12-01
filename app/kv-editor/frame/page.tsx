@@ -1,7 +1,7 @@
 'use client';
 import brandWordmark from '@/lib/assets/brand-invitro-ru.svg?url';
 import {useEffect,useRef} from 'react';
-import {Play,Mail,Music2,Ticket,Box} from 'lucide-react';
+import {Play,Mail,Music2,Ticket} from 'lucide-react';
 import '../../event.css';
 import '../../new-year.css';
 import '../../cinema.css';
@@ -27,6 +27,6 @@ export default function ReferenceFrame(){
    <div className="set-copy"><span className="set-date"><i/>23 декабря · 12:00 МСК</span><h1>{'НОВОГОДНИЙ\nТЕЛЕЦЕНТР'}</h1><button className="ny-button orange">Получить билет</button></div>
    <div className="set-art"><div className="set-tableau"><div className="set-breathe" id="art-registration"/></div></div>
   </div></section></main>
-  <aside className="ny-dock" ref={dock}>{[Play,Mail,Music2,Ticket,Box].map((Icon,i)=><button key={i} className={i===4?'ball-switch':''}><Icon size={19}/><span>{['Радио','Передать привет','Заказать песню','Мой билет','3D'][i]}</span></button>)}</aside>
+  <aside className="ny-dock" ref={dock}>{[Play,Mail,Music2,Ticket].map((Icon,i)=><button key={i}><Icon size={19}/><span>{['Радио','Передать привет','Заказать песню','Мой билет'][i]}</span></button>)}</aside>
  </div>
 }

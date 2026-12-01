@@ -1,7 +1,7 @@
 'use client';
 import brandWordmark from '@/lib/assets/brand-invitro-ru.svg?url';
 import {useEffect,useRef,useState} from 'react';
-import {Play,Square,Tv,Ticket,Mail,Music2,Box} from 'lucide-react';
+import {Play,Square,Tv,Ticket,Mail,Music2} from 'lucide-react';
 import {useEvent} from '@/components/event/use-event';
 import Television,{Winners} from '@/components/event/television';
 import './event.css';
@@ -37,9 +37,10 @@ import './kv-stage.css';
 import './kv-studio.css';
 import Ticket3D from '@/components/ticket-3d';
 import ContactPanel from '@/components/contact-panel';
+import SubmissionSignIn from '@/components/submission-sign-in';
 import SnowLayer from '@/components/snow-layer';
 const RADIO_STREAM='https://m1m128.hostingradio.ru:8074/invitro.m1m128.mp3';
-export default function Home(){const {config,mode,scene,preview}=useEvent();const [ballMotion,toggleBallMotion,motionReady]=useBallMotion();const dock=useRef<HTMLElement>(null),mixFrame=useRef(0),startingRadio=useRef(false);const [profile,setProfile]=useState<Participant|null>(null),[panel,setPanel]=useState(''),[playing,setPlaying]=useState(false),[sound,setSound]=useState(false),[radioBlocked,setRadioBlocked]=useState(false),[radioConnecting,setRadioConnecting]=useState(false),[notice,setNotice]=useState(''),[stats,setStats]=useState<Stats|null>(null),[requested,setRequested]=useState(false),[busy,setBusy]=useState(false);const audio=useRef<HTMLAudioElement>(null),video=useRef<HTMLVideoElement>(null),requestId=useRef(''),tuningTimer=useRef<ReturnType<typeof setTimeout>|null>(null),cancelTuning=useRef<(()=>void)|null>(null),audioGeneration=useRef(0);
+export default function Home(){const {config,mode,scene,preview}=useEvent();const [ballMotion,,motionReady]=useBallMotion();const dock=useRef<HTMLElement>(null),mixFrame=useRef(0),startingRadio=useRef(false);const [profile,setProfile]=useState<Participant|null>(null),[panel,setPanel]=useState(''),[playing,setPlaying]=useState(false),[sound,setSound]=useState(false),[radioBlocked,setRadioBlocked]=useState(false),[radioConnecting,setRadioConnecting]=useState(false),[notice,setNotice]=useState(''),[stats,setStats]=useState<Stats|null>(null),[requested,setRequested]=useState(false),[busy,setBusy]=useState(false);const audio=useRef<HTMLAudioElement>(null),video=useRef<HTMLVideoElement>(null),requestId=useRef(''),tuningTimer=useRef<ReturnType<typeof setTimeout>|null>(null),cancelTuning=useRef<(()=>void)|null>(null),audioGeneration=useRef(0);
 useEffect(()=>installRadioAudioUnlock(),[]);
 useEffect(()=>{
  const background=()=>{if(document.hidden&&audio.current&&!audio.current.paused){cancelAnimationFrame(mixFrame.current);audio.current.volume=1}};
@@ -97,7 +98,7 @@ const ordersHeading=useRef<HTMLHeadingElement>(null);
 useEffect(()=>{
  if(!ordersOpen||!scene.blocks.orders)return;
  ordersHeading.current?.focus({preventScroll:true});
- ordersHeading.current?.scrollIntoView({block:'start'});
+ ordersHeading.current?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 },[ordersOpen,scene.blocks.orders]);
 const ordersDisclosure={
  'aria-controls':'orders',
@@ -119,7 +120,7 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
   </div>
   <figure className="ticket-print">
     {!profile?.number&&<figcaption>Пример билета</figcaption>}
-    <Ticket3D number={profile?.number||'07428'} name={profile?.number ? profile.name : ''}/>
+    <Ticket3D number={profile?.number||'12-746'} name={profile?.number ? profile.name : ''}/>
   </figure>
 </section>}
 {scene.blocks.radio&&mode!=='live'&&<div className="receiver-rail"><section className="ny-section ny-radio" id="radio" aria-labelledby="radio-section-title">
@@ -132,18 +133,18 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
   <div className="receiver-status" role="status">{radioBlocked?'Нажмите «Включить звук», чтобы услышать эфир.':radioConnecting?'Подключаем эфир…':playing?'В эфире':''}</div>
  </div>
 </section></div>}
-{scene.blocks.orders&&<section className="ny-section ny-orders" id="orders" aria-labelledby="orders-title" hidden={!ordersOpen}>
+{scene.blocks.orders&&<div className="orders-disclosure" data-open={ordersOpen}><div className="orders-clip" inert={!ordersOpen}><section className="ny-section ny-orders" id="orders" aria-labelledby="orders-title">
  <header className="orders-heading"><h2 id="orders-title" ref={ordersHeading} tabIndex={-1} style={{whiteSpace:'pre-line'}}>{scene.ordersTitle}</h2><p>{scene.ordersText}</p></header>
  <div className="orders-art"><div className="ny-record kv-order-deck" aria-hidden="true">{ordersOpen&&ballMotion
   ? <video src="/games-v2/pelsh-loop.mp4" poster="/games-v2/pelsh.webp" autoPlay muted loop playsInline/>
-  : <img src="/games-v2/pelsh.webp" alt=""/>}</div></div><div className="ny-request">{requested?<div role="status"><span className="ny-kicker">ЗАЯВКА ПРИНЯТА</span><h3>Песня — у редактора.</h3><p>Команда радио выберет заявки для эфира.</p><button data-ui-action="solid" className="ny-button" onClick={()=>{setRequested(false);requestId.current=''}}>Заказать ещё</button></div>:<form onSubmit={async e=>{e.preventDefault();setBusy(true);setNotice('');const form=new FormData(e.currentTarget);form.set('id',requestId.current ||=crypto.randomUUID());form.set('kind','greeting');form.set('recipient','Редактор радио');form.set('body',String(form.get('body')||'Заказ песни'));try{await sendBroadcast(form);setRequested(true)}catch(e){setNotice((e as Error).message)}finally{setBusy(false)}}}><label>Исполнитель и песня<input name="track" placeholder="Что поставить для вас?" required maxLength={200}/></label><label>ваше имя<input name="name" defaultValue={profile?.name||''} placeholder="Имя и фамилия" required minLength={2} maxLength={120}/></label><label>Кому посвящаете?<input name="body" placeholder="Коллеге, команде или всем сразу" maxLength={600}/></label><label className="ny-consent"><input type="checkbox" name="consent" value="true" required/>Разрешаю использовать заявку в корпоративном эфире.</label><button data-ui-action="accent" className="ny-button orange" disabled={busy}>{busy?'Отправляем…':'Заказать песню'} <Music2 size={18}/></button></form>}</div></section>}
+  : <img src="/games-v2/pelsh.webp" alt=""/>}</div></div><div className="ny-request">{requested?<div role="status"><span className="ny-kicker">ЗАЯВКА ПРИНЯТА</span><h3>Песня — у редактора.</h3><p>Команда радио выберет заявки для эфира.</p><button data-ui-action="solid" className="ny-button" onClick={()=>{setRequested(false);requestId.current=''}}>Заказать ещё</button></div>:<form onSubmit={async e=>{e.preventDefault();setBusy(true);setNotice('');const form=new FormData(e.currentTarget);form.set('id',requestId.current ||=crypto.randomUUID());form.set('kind','order');form.set('recipient','Редактор радио');form.set('body',String(form.get('body')||'Заказ песни'));try{await sendBroadcast(form);setRequested(true)}catch(e){setNotice((e as Error).message)}finally{setBusy(false)}}}><label>Исполнитель и песня<input name="track" placeholder="Что поставить для вас?" required maxLength={200}/></label><label>ваше имя<input name="name" defaultValue={profile?.name||''} placeholder="Имя и фамилия" required minLength={2} maxLength={120}/></label><label>Кому посвящаете?<input name="body" placeholder="Коллеге, команде или всем сразу" maxLength={600}/></label><label className="ny-consent"><input type="checkbox" name="consent" value="true" required/>Разрешаю использовать заявку в корпоративном эфире.</label><button data-ui-action="accent" className="ny-button orange" disabled={busy}>{busy?'Отправляем…':'Заказать песню'} <Music2 size={18}/></button></form>}</div></section></div></div>}
 {scene.blocks.promo&&<section className="ny-section ny-promo" id="promo"><div className="ny-promo-head"><div><span className="ny-kicker">{mode==='before'?'':mode==='live'?'МЫ В ЭФИРЕ':'ПОВТОР ШОУ'}</span><h2 style={{whiteSpace:'pre-line'}}>{scene.mediaTitle}</h2></div><div><p>{scene.mediaText}</p></div></div>{mode==='before'?<PromoTelevision src={config.opener} videoRef={video} sound={sound} onSound={filmSound}/>:<Television config={config} mode={mode} onAudio={focusAudio} onGreeting={()=>setPanel('greeting')}/>}</section>}
 {scene.blocks.winners&&<Winners config={config}/>}
 {scene.blocks.games&&<InlineGames title={scene.gamesTitle} profile={profile} onProfile={setProfile} onAudio={focusAudio} onRegister={()=>setPanel('account')}/>}
 
 {scene.blocks.tickets&&<section id="ticket-count" className="ny-section" aria-label="Счётчик билетов">
   <div className="ny-counter ticket-count">
-    <RegistrationCounter count={stats?.registeredTickets??null} ticketDisplay/>
+    <RegistrationCounter count={stats?.registeredTickets??null}/>
     <div className="ticket-count-status">{stats
       ? <><span>{stats.registeredParticipants?.toLocaleString('ru-RU')??'—'} сотрудников · {stats.registeredTickets.toLocaleString('ru-RU')} билетов</span><span>{stats.registrationOpen?'Регистрация открыта':'Регистрация пока закрыта'}</span></>
       : <span>Подключаем счётчик…</span>}
@@ -151,8 +152,8 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
   </div>
 </section>}
 </div>
-<footer id="contacts" className="ny-footer"><img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/><span>НОВОГОДНИЙ ТЕЛЕЦЕНТР<br/>23 декабря · 12:00 МСК</span><div className="footer-contacts"><button data-ui-action="secondary" onClick={()=>setPanel('support')}>Техническая поддержка</button><button data-ui-action="secondary" onClick={()=>setPanel('organizers')}>Команда организаторов</button><a data-ui-action="secondary" href="#home">Наверх</a></div></footer></main>
-<aside ref={dock} className="ny-dock" aria-label="Управление эфиром">{mode!=='live'&&scene.blocks.radio&&<button data-ui-action="solid" onClick={()=>void toggleRadio()} aria-label={playing?'Остановить радио':radioBlocked?'Включить звук радио':'Включить радио'}>{playing?<Square size={19}/>:<Play size={19}/>}<span className="ui-full-label">{radioConnecting?'Настройка':playing?'Стоп':radioBlocked?'Включить звук':'Радио'}</span><span className="ui-short-label" aria-hidden="true">{playing?'Стоп':radioBlocked?'Звук':'Радио'}</span></button>}{(playing||radioConnecting)&&scene.blocks.radio&&mode!=='live'&&<div className="ny-dock-track"><img src="/favicon.svg" alt=""/><span>ИНВИТРО FM<small>{radioConnecting?'Подключение…':'В эфире'}</small></span></div>}<button data-ui-action="secondary" aria-label="Мой билет" onClick={()=>setPanel('account')}><Ticket size={19}/><span>Мой билет</span></button>{scene.blocks.promo&&<a data-ui-action="secondary" href="#promo"><Tv size={19}/><span>Эфир</span></a>}<button data-ui-action="secondary" type="button" className="ball-switch" disabled={!motionReady} onClick={toggleBallMotion} aria-label="Объёмные эффекты шара" aria-pressed={ballMotion} aria-controls="ball-journey" title={ballMotion?'Уменьшить эффекты движения':'Включить объёмные эффекты'}><span className="switch-glyph" aria-hidden="true"><Box size={20}/></span><span>3D</span></button></aside>
+<footer id="contacts" className="ny-footer"><img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/><span>НОВОГОДНИЙ ТЕЛЕЦЕНТР<br/>23 декабря · 12:00 МСК</span><div className="footer-contacts"><button data-ui-action="secondary" onClick={()=>setPanel('support')}>Техническая поддержка</button><a data-ui-action="secondary" href="#home">Наверх</a></div></footer></main>
+<aside ref={dock} className="ny-dock" aria-label="Управление эфиром">{mode!=='live'&&scene.blocks.radio&&<button data-ui-action="solid" onClick={()=>void toggleRadio()} aria-label={playing?'Остановить радио':radioBlocked?'Включить звук радио':'Включить радио'}>{playing?<Square size={19}/>:<Play size={19}/>}<span className="ui-full-label">{radioConnecting?'Настройка':playing?'Стоп':radioBlocked?'Включить звук':'Радио'}</span><span className="ui-short-label" aria-hidden="true">{playing?'Стоп':radioBlocked?'Звук':'Радио'}</span></button>}{(playing||radioConnecting)&&scene.blocks.radio&&mode!=='live'&&<div className="ny-dock-track"><img src="/favicon.svg" alt=""/><span>ИНВИТРО FM<small>{radioConnecting?'Подключение…':'В эфире'}</small></span></div>}<button data-ui-action="secondary" aria-label="Мой билет" onClick={()=>setPanel('account')}><Ticket size={19}/><span>Мой билет</span></button>{scene.blocks.promo&&<a data-ui-action="secondary" href="#promo"><Tv size={19}/><span>Эфир</span></a>}</aside>
 {notice&&<div className="ny-notice" role="status">{notice}<button data-ui-action="icon" aria-label="Закрыть уведомление" onClick={()=>setNotice('')}>×</button></div>}
-<Dialog open={!!panel} onOpenChange={o=>{if(!o)setPanel('')}}><DialogContent className="ny-modal"><DialogTitle>{panel==='support'?'Техническая поддержка':panel==='organizers'?'Команда организаторов':panel==='greeting'?'Привет в эфир':'ваш билет'}</DialogTitle><DialogDescription>{['support','organizers'].includes(panel)?'Оставьте вопрос и почту для ответа.':panel==='greeting'?'Поздравьте коллег — редактор передаст ваши слова в эфир.':'Пройдите регистрацию по корпоративной почте. Билет сохранится в вашем личном кабинете.'}</DialogDescription>{['support','organizers'].includes(panel)?<ContactPanel kind={panel}/>:panel==='greeting'?<GuestGreeting profile={profile} allowPostcard={false}/>:<ParticipantPanel profile={profile} onChange={setProfile} onWalk={()=>{setPanel('');document.getElementById('games')?.scrollIntoView({behavior:'smooth'})}}/>}</DialogContent></Dialog>
+<Dialog open={!!panel} onOpenChange={o=>{if(!o)setPanel('')}}><DialogContent className="ny-modal"><DialogTitle>{panel==='support'?'Техническая поддержка':panel==='greeting'?'Привет в эфир':'ваш билет'}</DialogTitle><DialogDescription>{panel==='support'?'Оставьте вопрос и почту для ответа.':panel==='greeting'?'Поздравьте коллег — редактор передаст ваши слова в эфир.':'Пройдите регистрацию по корпоративной почте. Билет сохранится в вашем личном кабинете.'}</DialogDescription>{panel!=='account'&&!profile?<SubmissionSignIn onSignIn={()=>setPanel('account')}/>:panel==='support'?<ContactPanel/>:panel==='greeting'&&profile?<GuestGreeting profile={profile}/>:<ParticipantPanel profile={profile} onChange={setProfile} onWalk={()=>{setPanel('');document.getElementById('games')?.scrollIntoView({behavior:'smooth'})}}/>}</DialogContent></Dialog>
 </div>}

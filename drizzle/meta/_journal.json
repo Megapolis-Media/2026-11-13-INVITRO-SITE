@@ -57,6 +57,20 @@
       "when": 1795897515944,
       "tag": "0007_broadcast_agglomeration",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795897515945,
+      "tag": "0008_lottery_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1795897515946,
+      "tag": "0009_expand_lottery_groups",
+      "breakpoints": true
     }
   ]
 }

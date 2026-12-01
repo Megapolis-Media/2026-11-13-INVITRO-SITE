@@ -12,13 +12,18 @@
 <body class="moderator">
   <header class="desk-header">
     <div class="desk-width desk-top">
-      <a class="desk-home" href="/admin">← Все игры</a>
+      <a class="desk-home" href="/admin">← Пульт графики</a>
       <a class="control control-primary" data-game-display href="/display/grid" target="invitro-grid-display">Открыть дисплей <span aria-hidden="true">↗</span></a>
     </div>
   </header>
   <main class="desk-width desk-main">
     <h1>Пульт суперигры</h1>
     <p class="desk-lead">Нажмите номер, чтобы открыть карточку на дисплее.</p>
+    <div class="desk-graphic">
+      <label for="side">Размещение оверлея</label>
+      <select id="side" disabled><option value="left">Левая треть</option><option value="right">Правая треть</option></select>
+      <button class="control" id="visibility" type="button" disabled>Скрыть оверлей</button>
+    </div>
     <section class="desk-panel" aria-label="Игровое поле">
       <div class="desk-toolbar">
         <div class="desk-tabs" role="group" aria-label="Режим работы">

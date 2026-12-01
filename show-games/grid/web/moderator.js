@@ -1,4 +1,5 @@
 import { connect, element, numbers, showMessage } from './shared.js';
+import { sendCommand } from '/broadcast.js';
 
 const board = document.querySelector('#board');
 const counter = document.querySelector('#counter');
@@ -16,7 +17,11 @@ const text = document.querySelector('#text');
 const editError = document.querySelector('#edit-error');
 const save = document.querySelector('#save');
 const cancelEdit = document.querySelector('#cancel-edit');
+const sideSelect = document.querySelector('#side');
+const visibility = document.querySelector('#visibility');
 let cards = [];
+let side = 'right';
+let visible = true;
 let connected = false;
 let editing = false;
 let busy = false;
@@ -43,6 +48,9 @@ function render() {
   reset.disabled = !connected || !opened || busy;
   save.disabled = !connected || busy || cards[selectedCard?.id - 1]?.open === true;
   cancelEdit.disabled = busy;
+  sideSelect.disabled = visibility.disabled = !connected || busy;
+  sideSelect.value = side;
+  visibility.textContent = visible ? 'Скрыть оверлей' : 'Показать оверлей';
   connection.textContent = connected ? 'Пульт подключён' : 'Подключение к игре…';
   connection.dataset.online = String(connected);
   for (const [index, tile] of tiles.entries()) {
@@ -61,10 +69,7 @@ async function command(payload, onError = actionError) {
   showMessage(onError, '');
   render();
   try {
-    const response = await fetch('/grid/action', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-    });
-    if (!response.ok) throw new Error((await response.json()).error);
+    await sendCommand('grid', payload);
     return true;
   } catch (error) {
     showMessage(onError, error instanceof TypeError ? 'Проверьте связь с игрой и повторите команду.' : error.message);
@@ -114,6 +119,8 @@ async function resizeImage(file) {
 
 playMode.addEventListener('click', () => setMode(false));
 editMode.addEventListener('click', () => setMode(true));
+sideSelect.addEventListener('change', () => void command({ action: 'side', side: sideSelect.value }));
+visibility.addEventListener('click', () => void command({ action: 'visibility', visible: !visible }));
 reset.addEventListener('click', () => {
   resetDialog.returnValue = '';
   resetDialog.showModal();
@@ -153,7 +160,7 @@ document.querySelector('#card-form').addEventListener('submit', async event => {
 });
 
 connect('moderator', state => {
-  cards = state;
+  ({ cards, side, visible } = state);
   connected = true;
   if (cardDialog.open && cards[selectedCard.id - 1].open) {
     showMessage(editError, 'Карточку уже открыли. Сбросьте поле, чтобы изменить её.');

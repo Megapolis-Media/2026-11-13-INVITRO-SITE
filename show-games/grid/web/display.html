@@ -5,20 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Суперигра ИНВИТРО · Дисплей</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/cast.css">
   <link rel="stylesheet" href="/grid/game.css">
   <script type="module" src="/grid/display.js"></script>
 </head>
-<body class="display">
-  <main class="stage">
-    <header class="stage-header">
-      <img class="wordmark" src="/assets/brand.svg" alt="ИНВИТРО" width="1018" height="150">
-      <button class="fullscreen" type="button" title="Полноэкранный режим" aria-label="Включить полноэкранный режим"><span aria-hidden="true"></span></button>
-    </header>
-    <section class="stage-title" aria-label="Новогодний телецентр">
-      <p class="stage-kicker">Новогодний телецентр</p>
-      <h1 aria-label="Суперигра"><span>Супер</span><span>игра</span></h1>
-      <img class="stage-drum" src="/grid/assets/hero-v74/drum.webp" width="1060" height="989" alt="" fetchpriority="high">
-    </section>
+<body class="cast-page">
+  <main class="cast-placement cast-third grid-cast" id="placement" hidden>
     <section class="cabinet" aria-label="Игровое поле">
       <div class="cabinet-screen">
         <ol class="board" id="board" aria-label="Девять ячеек"></ol>
@@ -28,7 +20,6 @@
         <p id="counter">Открыто 0 из 9</p>
       </footer>
     </section>
-    <p class="screen-alert" id="connection" role="status" hidden></p>
     <p class="visually-hidden" id="reveal" role="status" aria-atomic="true"></p>
   </main>
 </body>

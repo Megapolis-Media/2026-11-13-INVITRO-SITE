@@ -23,6 +23,9 @@ internal sealed class Launcher : Form
     private readonly string data;
     private readonly ServerProcess server = new ServerProcess();
     private readonly NotifyIcon tray;
+    private readonly Stream iconStream;
+    private readonly Icon appIcon;
+    private readonly Icon trayIcon;
     private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
     private readonly ToolStripMenuItem trayDisplay = new ToolStripMenuItem("Открыть дисплей");
     private readonly ComboBox addresses = SelectBox("IP-адрес");
@@ -62,7 +65,10 @@ internal sealed class Launcher : Form
     {
         data = dataDirectory;
         Text = Title;
-        Icon = SystemIcons.Application;
+        iconStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ShowGames.Icon");
+        appIcon = new Icon(iconStream);
+        trayIcon = new Icon(appIcon, SystemInformation.SmallIconSize);
+        Icon = appIcon;
         ClientSize = new Size(850, 790);
         MinimumSize = new Size(710, 570);
         StartPosition = FormStartPosition.CenterScreen;
@@ -91,7 +97,7 @@ internal sealed class Launcher : Form
         trayMenu.Items.Add(new ToolStripSeparator());
         trayMenu.Items.Add("Выйти", null, async delegate { await Quit(); });
         trayDisplay.Click += delegate { OpenDisplay(); };
-        tray = new NotifyIcon { Text = Title, Icon = Icon, ContextMenuStrip = trayMenu, Visible = true };
+        tray = new NotifyIcon { Text = Title, Icon = trayIcon, ContextMenuStrip = trayMenu, Visible = true };
         tray.DoubleClick += delegate { Reveal(); };
         server.Exited += delegate {
             OnUi(delegate {
@@ -384,6 +390,9 @@ internal sealed class Launcher : Form
             tray.Visible = false;
             tray.Dispose();
             trayMenu.Dispose();
+            trayIcon.Dispose();
+            appIcon.Dispose();
+            iconStream.Dispose();
             if (!cleaned) server.Dispose();
         }
         base.Dispose(disposing);

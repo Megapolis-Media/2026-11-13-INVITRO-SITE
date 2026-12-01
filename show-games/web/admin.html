@@ -7,14 +7,19 @@
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin.css">
   <script type="module" src="/display-window.js"></script>
+  <script type="module" src="/graphics-panel.js"></script>
 </head>
 <body>
   <header class="top">
-    <div class="width"><img class="wordmark" src="/assets/brand.svg" alt="ИНВИТРО" width="1018" height="150"></div>
+    <div class="width brand">
+      <img class="app-mark" src="/assets/favicon.svg" alt="" width="34" height="34">
+      <img class="wordmark" src="/assets/brand.svg" alt="ИНВИТРО" width="1018" height="150">
+    </div>
   </header>
   <main class="width">
     <h1><!-- title --></h1>
     <ul class="games"><!-- games --></ul>
+    <p class="graphics-error" role="alert" hidden></p>
   </main>
 </body>
 </html>

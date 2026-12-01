@@ -32,88 +32,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   white-space: nowrap;
 }
 
-.display {
-  color: #fff;
-  background:
-    radial-gradient(ellipse at 20% 75%, #006b7c 0, transparent 53%),
-    radial-gradient(ellipse at 72% 13%, #123d53 0, transparent 52%),
-    linear-gradient(132deg, #08222d, #05141f 84%);
-}
-.stage {
-  position: relative;
-  display: grid;
-  grid-template: auto 1fr / minmax(0, 5fr) minmax(0, 6fr);
-  align-items: center;
-  column-gap: clamp(1.5rem, 4vw, 5rem);
-  margin: auto;
-  padding: clamp(1.25rem, 4vh, 3.25rem) clamp(1.25rem, 5vw, 6rem);
-  max-width: 2200px;
-  min-height: 100svh;
-  overflow: clip;
-}
-.stage-header {
-  z-index: 1;
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: clamp(.85rem, 2vh, 1.5rem);
-  border-bottom: 1px solid #b7eef72b;
-}
-.fullscreen {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid #b7eef740;
-  border-radius: 50%;
-  background: #05141f50;
-  color: var(--ice);
-  transition: background .16s ease, opacity .16s ease;
-}
-.fullscreen:hover { background: #4a91a450; }
-.fullscreen span {
-  width: 16px;
-  height: 16px;
-  border: 2px solid currentColor;
-  clip-path: polygon(0 0, 38% 0, 38% 38%, 62% 38%, 62% 0, 100% 0, 100% 38%, 62% 38%, 62% 62%, 100% 62%, 100% 100%, 62% 100%, 62% 62%, 38% 62%, 38% 100%, 0 100%, 0 62%, 38% 62%, 38% 38%, 0 38%);
-}
-:fullscreen .fullscreen:not(:hover, :focus-visible) { opacity: 0; }
-.stage-title { position: relative; align-self: stretch; display: flex; flex-direction: column; justify-content: center; isolation: isolate; }
-.stage-kicker {
-  display: flex;
-  align-items: center;
-  gap: .6em;
-  margin-bottom: clamp(.65rem, 1.2vh, 1.3rem);
-  color: var(--ice);
-  font-size: clamp(.76rem, 1.35vw, 1.4rem);
-  font-weight: 700;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-}
-.stage-kicker::before { content: ""; width: 1.25em; height: .17em; background: var(--orange); }
-.stage-title h1 {
-  position: relative;
-  z-index: 1;
-  margin-left: .1em;
-  font: 900 clamp(2.5rem, min(8.15vw, 13vh), 10rem)/.86 "Arial Black", "Segoe UI Black", sans-serif;
-  letter-spacing: -.085em;
-  text-transform: uppercase;
-  transform: skewX(-9deg);
-  text-shadow: 0 .025em .18em #041d3166;
-}
-.stage-title h1 span { display: block; }
-.stage-title h1 span + span { color: #81e3f2; }
-.stage-drum {
-  display: block;
-  width: min(94%, 51svh, 39rem);
-  height: auto;
-  margin-top: clamp(-1.25rem, -2vh, -.25rem);
-  margin-left: 8%;
-  filter: drop-shadow(0 1.1rem 1.7rem #0018248c);
-  pointer-events: none;
-}
+.grid-cast .cabinet { width: 100%; margin: 0; }
 .cabinet {
   --rim: clamp(.5rem, 1.5vmin, 1.35rem);
   width: min(100%, 78svh, 54rem);
@@ -164,7 +83,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .tile-number {
   z-index: 1;
   margin-right: .11em;
-  font: 900 clamp(2.5rem, min(6.7vw, 10.1vh), 7.7rem)/.95 "Arial Black", "Segoe UI Black", sans-serif;
+  font: 900 clamp(1.4rem, min(4.5vw, 8vh), 5.3rem)/.95 "Arial Black", "Segoe UI Black", sans-serif;
   color: #edfbff;
   transform: skewX(-9deg);
   text-shadow: 0 .04em 0 #91c8d6, 0 .09em .2em #021b2c9c;
@@ -198,7 +117,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   align-content: center;
   padding: .3em .42em;
   border-top: 2px solid var(--cyan);
-  font-size: clamp(.75rem, min(1.72vw, 2.38vh), 1.55rem);
+  font-size: clamp(.64rem, 1.13vw, 1.35rem);
   font-weight: 750;
   line-height: 1.1;
   overflow-wrap: anywhere;
@@ -217,21 +136,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   font-variant-numeric: tabular-nums;
 }
 .signal { width: .56em; height: .56em; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 2px #68341542; }
-.screen-alert {
-  position: fixed;
-  bottom: 1rem;
-  left: 50%;
-  width: max-content;
-  max-width: calc(100% - 2rem);
-  transform: translateX(-50%);
-  padding: .65rem 1rem;
-  border: 1px solid #b7eef760;
-  border-radius: .55rem;
-  background: var(--navy);
-  color: #fff;
-  text-align: center;
-}
-
 .moderator { min-height: 100svh; background: var(--paper); color: var(--navy); }
 .desk-width { width: min(100% - 2rem, 52rem); margin-inline: auto; }
 .desk-header { border-bottom: 1px solid var(--border); background: #fff; }
@@ -312,18 +216,20 @@ dialog::backdrop { background: #05141fb8; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .edit-preview { width: 100%; height: clamp(5rem, 22svh, 10rem); border-radius: .55rem; object-fit: contain; background: var(--navy); }
 
-@media (max-aspect-ratio: 6/5) {
-  .stage { grid-template: auto auto 1fr / minmax(0, 1fr); align-content: start; }
-  .stage-title { min-height: clamp(9.75rem, 25vw, 17rem); }
-  .stage-title h1 { font-size: clamp(2.65rem, 9.5vw, 6rem); }
-  .stage-drum { position: absolute; inset: auto -1% 0 auto; width: min(40%, 15rem); margin: 0; z-index: -1; }
-  .cabinet { justify-self: center; align-self: start; width: min(100%, 36rem); margin-top: .25rem; }
-  .tile-number { font-size: clamp(2.5rem, 10vw, 4.8rem); }
-  .tile-caption { font-size: clamp(.73rem, 2.65vw, 1.1rem); }
+
+.desk-graphic { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-bottom: .85rem; }
+.desk-graphic select { min-height: 44px; padding: .5rem; border: 1px solid var(--border); border-radius: .55rem; background: #fff; color: var(--navy); font: inherit; }
+@media (max-width: 700px) {
+  .grid-cast .cabinet { --rim: .2rem; border-radius: .45rem; }
+  .grid-cast .cabinet-screen { padding: .2rem; border-radius: .35rem; }
+  .grid-cast .board { gap: .14rem; }
+  .grid-cast .tile { aspect-ratio: .88; border-radius: .2rem; }
+  .grid-cast .tile-number { font-size: clamp(.85rem, 3.75vw, 2rem); }
+  .grid-cast .tile-caption { padding: .12em; font-size: clamp(.36rem, 1.17vw, .73rem); border-top-width: 1px; }
+  .grid-cast .tile-index { font-size: .50rem; }
+  .grid-cast .cabinet-footer { min-height: 1.3rem; padding-inline: .12rem; font-size: clamp(.47rem, 1.15vw, .7rem); }
 }
 @media (max-width: 430px) {
-  .stage { padding-inline: .75rem; }
-  .tile { aspect-ratio: .95; }
   .desk-top .control { font-size: .85rem; padding-inline: .65rem; }
 }
 @media (prefers-reduced-motion: reduce) {

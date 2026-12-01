@@ -91,10 +91,10 @@ export async function createGame(dataDirectory) {
   }, 15_000).unref();
 
   return {
-    async handle(request, response, url) {
+    async handle(request, response, url, operator) {
       if (request.method === 'GET') {
         if (url.pathname === '/grid/events') {
-          const moderator = url.searchParams.get('view') === 'moderator';
+          const moderator = operator && url.searchParams.get('view') === 'moderator';
           response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8' });
           subscribers.set(response, moderator);
           response.on('close', () => subscribers.delete(response));
@@ -103,8 +103,8 @@ export async function createGame(dataDirectory) {
         }
         const imageId = /^\/grid\/image\/([1-9])$/.exec(url.pathname);
         if (imageId) {
-          const { image } = cards[Number(imageId[1]) - 1];
-          if (image.startsWith('data:')) return send(response, 200, 'image/webp', parseUpload(image));
+          const { image, open } = cards[Number(imageId[1]) - 1];
+          if ((operator || open) && image.startsWith('data:')) return send(response, 200, 'image/webp', parseUpload(image));
         }
       }
       if (request.method === 'POST' && url.pathname === '/grid/action') {

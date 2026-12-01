@@ -9,8 +9,9 @@ export const grid = {
   sources: ['show-games/grid/index.mjs', 'show-games/grid/assets.mjs', 'show-games/grid/game.mjs'],
   control: 'show-games/grid/web/moderator.html',
   display: 'show-games/grid/web/display.html',
+  controlAssets: { 'moderator.js': 'show-games/grid/web/moderator.js' },
   assets: Object.fromEntries([
-    ...['game.css', 'shared.js', 'moderator.js', 'display.js'].map(name => [name, 'show-games/grid/web/' + name]),
+    ...['game.css', 'shared.js', 'display.js'].map(name => [name, 'show-games/grid/web/' + name]),
     ...Object.entries(siteAssets).map(([name, path]) => ['assets/' + name, path]),
   ]),
 };

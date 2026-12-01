@@ -1,14 +1,20 @@
 import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { isIPv4 } from 'node:net';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RequestError, send } from './http.mjs';
-import { mechanics, staticFiles } from './mechanics.mjs';
+import { displayFiles, mechanics, staticFiles } from './mechanics.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const desktop = process.argv[2] === '--desktop';
 const dataDirectory = resolve(desktop ? process.argv[3] : process.argv[2] ?? resolve(project, 'work/show-games-data'));
-const port = Number(desktop ? 0 : process.env.SHOW_GAMES_PORT ?? 3139);
+const localHost = '127.0.0.1';
+const displayHost = desktop ? process.argv[4] ?? localHost : localHost;
+const port = Number(desktop ? process.argv[5] ?? 0 : process.env.SHOW_GAMES_PORT ?? 3139);
+if (!isIPv4(displayHost) || displayHost === '0.0.0.0') throw new Error('Выберите IPv4-адрес этого компьютера.');
+const desktopKey = desktop ? randomBytes(32).toString('hex') : undefined;
 const mime = {
   html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8',
   svg: 'image/svg+xml', webp: 'image/webp',
@@ -42,21 +48,20 @@ function renderDirectory(heading, showControls) {
 const adminPage = renderDirectory('Игры эфира', true);
 const displaysPage = renderDirectory('Дисплеи игр', false);
 
-async function handle(request, response) {
+async function handle(request, response, host, operator) {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
-  const host = `127.0.0.1:${server.address().port}`;
   if (request.headers.host !== host) throw new RequestError(403, 'Откройте приложение через локальный лаунчер.');
   const origin = `http://${host}`;
   const url = new URL(request.url, origin);
 
   if (request.method === 'GET') {
     if (url.pathname === '/') {
-      response.writeHead(302, { Location: '/admin' }).end();
+      response.writeHead(302, { Location: operator ? '/admin' : '/display' }).end();
       return;
     }
-    if (url.pathname === '/admin') return send(response, 200, mime.html, adminPage);
+    if (operator && url.pathname === '/admin') return send(response, 200, mime.html, adminPage);
     if (url.pathname === '/display') {
       if (mechanics.length === 1 && games.get(mechanics[0].id)) {
         response.writeHead(302, { Location: `/display/${mechanics[0].id}` }).end();
@@ -65,9 +70,12 @@ async function handle(request, response) {
       return send(response, 200, mime.html, displaysPage);
     }
     const file = staticFiles.get(url.pathname);
-    if (file) return send(response, 200, mime[file.split('.').at(-1)], await readFile(resolve(project, file)));
+    if (file && (operator || displayFiles.has(url.pathname))) {
+      return send(response, 200, mime[file.split('.').at(-1)], await readFile(resolve(project, file)));
+    }
   }
 
+  if (!operator && request.method !== 'GET') throw new RequestError(403, 'Управление доступно в приложении.');
   const id = url.pathname.split('/')[1];
   if (!games.has(id)) throw new RequestError(404, 'Страница не найдена.');
   const game = games.get(id);
@@ -75,33 +83,66 @@ async function handle(request, response) {
   if (request.method === 'POST' && (request.headers.origin !== origin || request.headers['content-type'] !== 'application/json')) {
     throw new RequestError(403, 'Откройте игровую панель, чтобы управлять игрой.');
   }
-  await game.handle(request, response, url);
+  await game.handle(request, response, url, operator);
 }
 
-const server = createServer((request, response) => {
-  handle(request, response).catch(error => {
-    if (!error.status) console.error(error);
-    if (response.headersSent || response.destroyed) return response.destroy();
-    send(response, error.status ?? 500, 'application/json; charset=utf-8', JSON.stringify({
-      error: error.status ? error.message : 'Не удалось выполнить команду. Проверьте доступ к папке данных.',
-    }));
+function createEndpoint(host, displayOnly) {
+  const server = createServer((request, response) => {
+    const operator = !displayOnly && (!desktop || request.headers['x-show-games-desktop'] === desktopKey);
+    handle(request, response, `${host}:${request.socket.localPort}`, operator).catch(error => {
+      if (!error.status) console.error(error);
+      if (response.headersSent || response.destroyed) return response.destroy();
+      send(response, error.status ?? 500, 'application/json; charset=utf-8', JSON.stringify({
+        error: error.status ? error.message : 'Не удалось выполнить команду. Проверьте доступ к папке данных.',
+      }));
+    });
   });
-});
+  return server;
+}
 
+function listen(server, address, requestedPort) {
+  return new Promise((resolveListen, reject) => {
+    server.once('error', reject);
+    server.listen(requestedPort, address, () => {
+      server.off('error', reject);
+      resolveListen(server.address().port);
+    });
+  });
+}
+
+const localServer = createEndpoint(localHost, false);
+const displayServer = displayHost === localHost ? localServer : createEndpoint(displayHost, true);
 let stopping = false;
 function stop() {
   if (stopping) return;
   stopping = true;
   for (const game of games.values()) game?.stop();
-  server.close();
+  localServer.close();
+  if (displayServer !== localServer) displayServer.close();
 }
 
-server.listen(port, '127.0.0.1', () => {
-  const url = `http://127.0.0.1:${server.address().port}`;
-  if (desktop) console.log(`SHOW_GAMES_READY ${url}`);
-  else console.log(`Игровая панель: ${url}/admin`);
-});
+try {
+  const boundPort = await listen(localServer, localHost, port);
+  if (displayServer !== localServer) await listen(displayServer, displayHost, boundPort);
+  const local = `http://${localHost}:${boundPort}`;
+  const display = `http://${displayHost}:${boundPort}`;
+  if (desktop) {
+    console.log(`SHOW_GAMES_READY ${JSON.stringify({
+      local, display, key: desktopKey,
+      displays: mechanics.map(({ id, title }) => ({ id, title })),
+    })}`);
+  } else console.log(`Игровая панель: ${local}/admin`);
+} catch (error) {
+  stop();
+  const messages = {
+    EADDRINUSE: `Порт ${port} занят. Укажите другой порт.`,
+    EADDRNOTAVAIL: `IP-адрес ${displayHost} недоступен. Выберите другой адрес.`,
+    EACCES: `Не удалось открыть порт ${port}. Укажите другой порт.`,
+  };
+  console.error(`SHOW_GAMES_ERROR ${messages[error.code] ?? error.message}`);
+  process.exitCode = 1;
+}
 
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
-if (desktop) process.stdin.resume().once('end', stop);
+if (desktop && !stopping) process.stdin.resume().once('end', stop);

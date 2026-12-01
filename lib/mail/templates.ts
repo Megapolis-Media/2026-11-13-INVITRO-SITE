@@ -2,19 +2,54 @@ export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => (
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]!));
 
+function participantMailHtml(title: string, value: string, details: string, note: string) {
+  const font = 'Arial, Helvetica, sans-serif';
+  return `<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head>
+<body style="margin:0;padding:0;background:#e9f8fa;color:#0b2231;font-family:${font}">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#e9f8fa">
+    <tr><td align="center" style="padding:24px 12px">
+      <!--[if mso]><table role="presentation" width="560"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:560px;border:1px solid #c9e9ee;border-radius:16px">
+        <tr><td bgcolor="#005564" style="padding:16px 24px;border-radius:15px 15px 0 0;color:#ffffff;font:700 14px/21px ${font}">
+          Новогодний телецентр ИНВИТРО
+        </td></tr>
+        <tr><td style="padding:24px;font-family:${font};color:#0b2231">
+          <h1 style="margin:0 0 16px;font-size:26px;line-height:32px">${escapeHtml(title)}</h1>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            <tr><td bgcolor="#e9f8fa" style="padding:14px 18px;border-left:4px solid #ff5601;border-radius:8px;color:#0b2231;font:700 34px/44px ${font};letter-spacing:3px">${escapeHtml(value)}</td></tr>
+          </table>
+          <p style="margin:18px 0 0;font-size:16px;line-height:24px">${escapeHtml(details)}</p>
+          <p style="margin:16px 0 0;padding-top:16px;border-top:1px solid #c9e9ee;font-size:16px;line-height:24px;color:#34535c">${escapeHtml(note)}</p>
+        </td></tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
 export function codeMail(to: string, code: string) {
+  const details = 'Код действует 10 минут. Никому не сообщайте его.';
+  const note = 'Если вы не запрашивали вход, пропустите это письмо.';
   return {
     to,
     subject: 'Код входа в Телецентр ИНВИТРО',
-    text: `ваш код: ${code}\nОн действует 10 минут. Никому не сообщайте код. Если вы не запрашивали вход, пропустите это письмо.`,
+    text: `Ваш код: ${code}\n${details} ${note}`,
+    html: participantMailHtml('Ваш код входа', code, details, note),
   };
 }
 
 export function ticketMail(to: string, first: string, number: string) {
+  const details = 'Ваш билет уже участвует в розыгрыше. Смотрите эфир 23 декабря в 12:00 МСК.';
+  const note = 'Билет во вложении. Печатать его, отмечать или вводить числа не нужно. Если номер выиграет, организаторы свяжутся с вами по этой почте.';
   return {
     to,
-    subject: `ваш билет ${number} — Новогодний телецентр`,
-    text: `${first}, ваш билет: ${number}.\nВаш билет уже участвует. вам остаётся только смотреть эфир 23 декабря в 12:00 МСК.\nПечатать билет, отмечать или вводить числа не нужно. Если номер выиграет, организаторы определят вас по кабинету и свяжутся по этой почте.`,
+    subject: `Ваш билет ${number} — Новогодний телецентр`,
+    text: `${first}, ваш билет: ${number}.\n${details}\n${note}`,
+    html: participantMailHtml(`${first}, ваш билет`, number, details, note),
   };
 }
 

@@ -1,4 +1,84 @@
 'use client';
-import {useEffect,useState} from 'react';
-import {defaultConfig,EventConfig,Phase,activePhase} from '@/lib/event/config';
-export function useEvent(){const [config,setConfig]=useState<EventConfig>(defaultConfig),[mode,setMode]=useState<Phase>('before'),[preview,setPreview]=useState(false);useEffect(()=>{const isPreview=new URLSearchParams(location.search).has('preview');setPreview(isPreview);let disposed=false;const receive=(e:MessageEvent)=>{if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='invitro-preview')return;setConfig(e.data.config);setMode(e.data.mode)};if(isPreview){addEventListener('message',receive);parent.postMessage({type:'invitro-preview-ready'},location.origin);return()=>removeEventListener('message',receive)}async function load(){try{const r=await fetch('/api/event',{cache:'no-store'});if(!r.ok)return;const d:any=await r.json();if(!disposed){setConfig(d.config);setMode(d.mode)}}catch{}}void load();const timer=setInterval(()=>{if(!document.hidden)void load()},5000);const wake=()=>void load();document.addEventListener('visibilitychange',wake);return()=>{disposed=true;clearInterval(timer);document.removeEventListener('visibilitychange',wake)}},[]);return{config,mode,scene:config.scenes[mode],preview}}
+
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { defaultConfig, eventPollDelay, type EventConfig, type Phase } from '@/lib/event/config';
+
+const RETRY_DELAY_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 8_000;
+
+function readPreview() {
+  return new URLSearchParams(location.search).has('preview');
+}
+
+function subscribeToLocation(onChange: () => void) {
+  addEventListener('popstate', onChange);
+  return () => removeEventListener('popstate', onChange);
+}
+
+export function useEvent() {
+  const [config, setConfig] = useState<EventConfig>(defaultConfig);
+  const [mode, setMode] = useState<Phase>('before');
+  const preview = useSyncExternalStore(subscribeToLocation, readPreview, () => false);
+
+  useEffect(() => {
+    if (preview !== readPreview()) return;
+    if (preview) {
+      function receive(event: MessageEvent) {
+        if (event.origin !== location.origin || event.source !== parent || event.data?.type !== 'invitro-preview') return;
+        setConfig(event.data.config);
+        setMode(event.data.mode);
+      }
+      addEventListener('message', receive);
+      parent.postMessage({ type: 'invitro-preview-ready' }, location.origin);
+      return () => removeEventListener('message', receive);
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let request: AbortController | undefined;
+
+    function pause() {
+      clearTimeout(timer);
+      request?.abort();
+      request = undefined;
+    }
+
+    async function refresh() {
+      if (document.hidden || request) return;
+      clearTimeout(timer);
+      const controller = new AbortController();
+      request = controller;
+      const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      let delay = RETRY_DELAY_MS;
+      try {
+        const response = await fetch('/api/event', { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) return;
+        const event: { config: EventConfig; mode: Phase; serverTime: number } = await response.json();
+        if (request !== controller || controller.signal.aborted) return;
+        delay = eventPollDelay(event.config, event.mode, event.serverTime);
+        setConfig(event.config);
+        setMode(event.mode);
+      } catch {
+        // Keep the last published configuration until the next successful refresh.
+      } finally {
+        clearTimeout(timeout);
+        if (request === controller) {
+          request = undefined;
+          if (!document.hidden) timer = setTimeout(refresh, delay);
+        }
+      }
+    }
+
+    function onVisibilityChange() {
+      if (document.hidden) pause();
+      else void refresh();
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    void refresh();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      pause();
+    };
+  }, [preview]);
+
+  return { config, mode, scene: config.scenes[mode], preview };
+}

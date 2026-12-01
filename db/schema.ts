@@ -19,3 +19,9 @@ export const overlayState=sqliteTable('overlay_state',{id:integer('id').primaryK
 export const gameCompletions=sqliteTable('game_completions',{
  user:text('user').notNull(),game:text('game').notNull(),question:text('question').notNull()
 },t=>[uniqueIndex('game_completions_user_game_question').on(t.user,t.game,t.question)]);
+
+export const supportGuestRate = sqliteTable('support_guest_rate', {
+  client: text('client').primaryKey(),
+  attempts: integer('attempts').notNull(),
+  expires: integer('expires').notNull(),
+}, table => [index('support_guest_rate_expires').on(table.expires)]);

@@ -1,6 +1,6 @@
 'use client';
 import brandWordmark from '@/lib/assets/brand-invitro-ru.svg?url';
-import {useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {Play,Square,Tv,Ticket,Mail,Music2} from 'lucide-react';
 import {useEvent} from '@/components/event/use-event';
 import Television,{Winners} from '@/components/event/television';
@@ -39,9 +39,12 @@ import Ticket3D from '@/components/ticket-3d';
 import ContactPanel from '@/components/contact-panel';
 import SubmissionSignIn from '@/components/submission-sign-in';
 import SnowLayer from '@/components/snow-layer';
+const SupportChat = lazy(() => import('@/components/support-chat'));
 const RADIO_STREAM='https://m1m128.hostingradio.ru:8074/invitro.m1m128.mp3';
 export default function Home(){const {config,mode,scene,preview}=useEvent();const [ballMotion,,motionReady]=useBallMotion();const dock=useRef<HTMLElement>(null),mixFrame=useRef(0),startingRadio=useRef(false);const [profile,setProfile]=useState<Participant|null>(null),[panel,setPanel]=useState(''),[playing,setPlaying]=useState(false),[sound,setSound]=useState(false),[radioBlocked,setRadioBlocked]=useState(false),[radioConnecting,setRadioConnecting]=useState(false),[notice,setNotice]=useState(''),[stats,setStats]=useState<Stats|null>(null),[requested,setRequested]=useState(false),[busy,setBusy]=useState(false);const audio=useRef<HTMLAudioElement>(null),video=useRef<HTMLVideoElement>(null),requestId=useRef(''),tuningTimer=useRef<ReturnType<typeof setTimeout>|null>(null),cancelTuning=useRef<(()=>void)|null>(null),audioGeneration=useRef(0);
 useEffect(()=>installRadioAudioUnlock(),[]);
+const supportButton = useRef<HTMLButtonElement>(null);
+const restoreSupportFocus = useRef(false);
 useEffect(()=>{
  const background=()=>{if(document.hidden&&audio.current&&!audio.current.paused){cancelAnimationFrame(mixFrame.current);audio.current.volume=1}};
  document.addEventListener('visibilitychange',background);return()=>document.removeEventListener('visibilitychange',background);
@@ -152,8 +155,22 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
   </div>
 </section>}
 </div>
-<footer id="contacts" className="ny-footer"><img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/><span>НОВОГОДНИЙ ТЕЛЕЦЕНТР<br/>23 декабря · 12:00 МСК</span><div className="footer-contacts"><button data-ui-action="secondary" onClick={()=>setPanel('support')}>Техническая поддержка</button><button data-ui-action="secondary" onClick={()=>setPanel('organizers')}>Команда организаторов</button><a data-ui-action="secondary" href="#home">Наверх</a></div></footer></main>
+<footer id="contacts" className="ny-footer"><img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/><span>НОВОГОДНИЙ ТЕЛЕЦЕНТР<br/>23 декабря · 12:00 МСК</span><div className="footer-contacts"><button ref={supportButton} data-ui-action="secondary" onClick={()=>{restoreSupportFocus.current=true;setPanel('support')}}>Техническая поддержка</button><button data-ui-action="secondary" onClick={()=>setPanel('organizers')}>Команда организаторов</button><a data-ui-action="secondary" href="#home">Наверх</a></div></footer></main>
 <aside ref={dock} className="ny-dock" aria-label="Управление эфиром">{mode!=='live'&&scene.blocks.radio&&<button data-ui-action="solid" onClick={()=>void toggleRadio()} aria-label={playing?'Остановить радио':radioBlocked?'Включить звук радио':'Включить радио'}>{playing?<Square size={19}/>:<Play size={19}/>}<span className="ui-full-label">{radioConnecting?'Настройка':playing?'Стоп':radioBlocked?'Включить звук':'Радио'}</span><span className="ui-short-label" aria-hidden="true">{playing?'Стоп':radioBlocked?'Звук':'Радио'}</span></button>}{(playing||radioConnecting)&&scene.blocks.radio&&mode!=='live'&&<div className="ny-dock-track"><img src="/favicon.svg" alt=""/><span>ИНВИТРО FM<small>{radioConnecting?'Подключение…':'В эфире'}</small></span></div>}<button data-ui-action="secondary" aria-label="Мой билет" onClick={()=>setPanel('account')}><Ticket size={19}/><span>Мой билет</span></button>{scene.blocks.promo&&<a data-ui-action="secondary" href="#promo"><Tv size={19}/><span>Эфир</span></a>}</aside>
 {notice&&<div className="ny-notice" role="status">{notice}<button data-ui-action="icon" aria-label="Закрыть уведомление" onClick={()=>setNotice('')}>×</button></div>}
-<Dialog open={!!panel} onOpenChange={o=>{if(!o)setPanel('')}}><DialogContent className="ny-modal"><DialogTitle>{panel==='support'?'Техническая поддержка':panel==='organizers'?'Команда организаторов':panel==='greeting'?'Привет в эфир':'ваш билет'}</DialogTitle><DialogDescription>{['support','organizers'].includes(panel)?'Оставьте вопрос и почту для ответа.':panel==='greeting'?'Поздравьте коллег — редактор передаст ваши слова в эфир.':'Пройдите регистрацию по корпоративной почте. Билет сохранится в вашем личном кабинете.'}</DialogDescription>{panel!=='account'&&!profile?<SubmissionSignIn onSignIn={()=>setPanel('account')}/>:['support','organizers'].includes(panel)?<ContactPanel kind={panel}/>:panel==='greeting'&&profile?<GuestGreeting profile={profile}/>:<ParticipantPanel profile={profile} onChange={setProfile} onWalk={()=>{setPanel('');document.getElementById('games')?.scrollIntoView({behavior:'smooth'})}}/>}</DialogContent></Dialog>
+<Dialog open={!!panel} onOpenChange={o=>{if(!o)setPanel('')}}>
+  <DialogContent className={`ny-modal${panel==='support'?' support-modal':''}`} onCloseAutoFocus={event=>{
+    if (!restoreSupportFocus.current) return;
+    restoreSupportFocus.current=false;
+    if (supportButton.current) { event.preventDefault(); supportButton.current.focus(); }
+  }}>
+    <DialogTitle>{panel==='support'?'Техническая поддержка':panel==='organizers'?'Команда организаторов':panel==='greeting'?'Привет в эфир':'ваш билет'}</DialogTitle>
+    <DialogDescription>{panel==='support'?'Создайте обращение или откройте переписку.':panel==='organizers'?'Оставьте вопрос и почту для ответа.':panel==='greeting'?'Поздравьте коллег — редактор передаст ваши слова в эфир.':'Пройдите регистрацию по корпоративной почте. Билет сохранится в вашем личном кабинете.'}</DialogDescription>
+    {panel==='support'?<Suspense fallback={<p role="status">Открываем чат поддержки…</p>}><SupportChat key={profile?.id ?? 'guest'} onSignIn={()=>setPanel('account')}/></Suspense>
+      :panel!=='account'&&!profile?<SubmissionSignIn onSignIn={()=>setPanel('account')}/>
+      :panel==='organizers'?<ContactPanel kind={panel}/>
+      :panel==='greeting'&&profile?<GuestGreeting profile={profile}/>
+      :<ParticipantPanel profile={profile} onChange={setProfile} onWalk={()=>{setPanel('');document.getElementById('games')?.scrollIntoView({behavior:'smooth'})}}/>}
+  </DialogContent>
+</Dialog>
 </div>}

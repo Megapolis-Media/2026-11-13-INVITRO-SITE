@@ -15,7 +15,7 @@ const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKi
 // The real application modules run together; only platform bindings and bundled assets are local fixtures.
 const entries = {
  'lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
- 'lib/mail/transport':'transport','app/api/admin/route':'admin',
+ 'lib/mail/transport':'transport','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
  'app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
@@ -206,7 +206,9 @@ try{
  globalThis.fetch=async()=>new Response('{}',{status:200});
  const retry=await studioRoute.POST(new Request('https://test.invalid/api/studio',{method:'POST',headers:{Authorization:'Bearer test-editor',Origin:'https://test.invalid','Content-Type':'application/json'},body:JSON.stringify({id:queued.value.id})}));
  assert.equal((await retry.json()).delivery,'sent');
- await call('logout');
+ const logout = await call('logout');
+ assert.match(logout.cookie, /invitro_session=; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=0/);
+ assert.match(logout.cookie, /__Host-invitro-support=; Max-Age=0; Path=\/; Secure; HttpOnly; SameSite=Lax/);
  assert.equal((await broadcast({},session)).status,401,'Revoked session cannot submit');
  const control=await import(path.join(dir,'control.mjs'));
  const search=async(query,authorized=true)=>{

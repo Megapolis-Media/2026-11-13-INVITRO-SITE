@@ -31,4 +31,21 @@ export function updateSceneCopy(config: EventConfig): EventConfig {
   return config;
 }
 export function activePhase(c:EventConfig,now=Date.now()):Phase{if(!c.scheduleEnabled)return c.mode;if(now>=Date.parse(c.afterAt))return 'after';if(now>=Date.parse(c.liveAt))return 'live';return 'before'}
+
+const LIVE_POLL_MS = 5_000;
+const FAST_POLL_WINDOW_MS = 2 * 60_000;
+
+export function eventPollDelay(config: EventConfig, mode: Phase, serverTime: number) {
+  if (mode === 'after') return 60_000;
+  const interval = mode === 'live' ? LIVE_POLL_MS : 30_000;
+  if (!config.scheduleEnabled) return interval;
+
+  const remaining = Date.parse(mode === 'live' ? config.afterAt : config.liveAt) - serverTime;
+  if (!Number.isFinite(remaining)) return interval;
+  if (mode === 'live' || remaining <= FAST_POLL_WINDOW_MS) {
+    return Math.max(250, Math.min(LIVE_POLL_MS, remaining));
+  }
+  return Math.min(interval, Math.max(250, remaining - FAST_POLL_WINDOW_MS));
+}
+
 export function mediaURL(v:string){if(!v)return true;if(v.startsWith('/api/event/media/'))return true;try{return new URL(v).protocol==='https:'}catch{return false}}

@@ -23,7 +23,7 @@ FROM ${NODE_IMAGE}
 WORKDIR /app
 ENV CI=true NODE_ENV=production SITES_RUNTIME_ROOT=/data/runtime
 RUN apt-get update \
-  && apt-get install --yes --no-install-recommends ca-certificates \
+  && apt-get install --yes --no-install-recommends ca-certificates curl \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
@@ -34,5 +34,6 @@ RUN install -d -o node -g node /data /app/dist/server/.wrangler
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s \
-  CMD node -e 'require("node:https").get("https://127.0.0.1:8080/api/event", { rejectUnauthorized: false }, r => { r.resume(); process.exitCode = r.statusCode === 200 ? 0 : 1; }).on("error", () => { process.exitCode = 1; })'
+  CMD test "$(curl --fail --silent --show-error --insecure --noproxy 127.0.0.1 --max-time 4 \
+    --output /dev/null --write-out '%{http_code}' https://127.0.0.1:8080/healthz)" = 204
 CMD ["sh", "scripts/start-docker.sh"]

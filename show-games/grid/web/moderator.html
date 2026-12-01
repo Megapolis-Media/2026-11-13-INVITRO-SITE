@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Суперигра ИНВИТРО · Пульт</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/grid/game.css">
+  <script type="module" src="/grid/moderator.js"></script>
+  <script type="module" src="/display-window.js"></script>
+</head>
+<body class="moderator">
+  <header class="desk-header">
+    <div class="desk-width desk-top">
+      <a class="desk-home" href="/admin">← Все игры</a>
+      <a class="control control-primary" data-game-display href="/display/grid" target="invitro-grid-display">Открыть дисплей <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="desk-width desk-main">
+    <h1>Пульт суперигры</h1>
+    <p class="desk-lead">Нажмите номер, чтобы открыть карточку на дисплее.</p>
+    <section class="desk-panel" aria-label="Игровое поле">
+      <div class="desk-toolbar">
+        <div class="desk-tabs" role="group" aria-label="Режим работы">
+          <button type="button" id="play-mode" aria-pressed="true">Игра</button>
+          <button type="button" id="edit-mode" aria-pressed="false">Подготовка</button>
+        </div>
+        <p class="desk-count" id="counter">Открыто 0 из 9</p>
+      </div>
+      <p class="edit-hint" id="edit-hint" hidden>Выберите закрытую карточку, чтобы заменить картинку и текст.</p>
+      <div class="desk-grid" id="board" role="group" aria-label="Девять ячеек"></div>
+      <div class="desk-actions">
+        <p class="connection" id="connection" role="status">Подключение…</p>
+        <button class="control" id="reset" type="button" disabled>Сбросить поле</button>
+      </div>
+      <p class="error" id="action-error" role="alert" hidden></p>
+    </section>
+  </main>
+  <dialog id="card-dialog" aria-labelledby="card-title">
+    <form id="card-form" class="dialog-inner">
+      <h2 id="card-title"></h2>
+      <img class="edit-preview" id="preview" alt="Предпросмотр картинки карточки">
+      <label for="image">Картинка</label>
+      <input id="image" type="file" accept="image/png,image/jpeg,image/webp">
+      <label for="text">Текст на дисплее</label>
+      <textarea id="text" rows="2" maxlength="56" required></textarea>
+      <p class="error" id="edit-error" role="alert" hidden></p>
+      <footer class="dialog-actions">
+        <button class="control" id="cancel-edit" type="button">Отмена</button>
+        <button class="control control-primary" id="save" type="submit">Сохранить</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <form id="reset-form" class="dialog-inner" method="dialog">
+      <h2 id="reset-title">Сбросить поле?</h2>
+      <p>Все девять карточек закроются. Картинки и тексты сохранятся.</p>
+      <footer class="dialog-actions">
+        <button class="control" value="cancel" autofocus>Отмена</button>
+        <button class="control control-primary" value="reset">Сбросить</button>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

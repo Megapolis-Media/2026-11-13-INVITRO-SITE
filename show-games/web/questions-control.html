@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Пульт игры · ИНВИТРО</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/questions-control.css">
+  <script type="module" src="/questions-control.js"></script>
+  <script type="module" src="/display-window.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="shell top-row">
+      <a href="/admin">← Пульт графики</a>
+      <a class="button" id="display-link" data-game-display target="_blank">Дисплей ↗</a>
+    </div>
+  </header>
+  <main class="shell">
+    <h1 id="game-title"></h1>
+    <section class="panel" aria-labelledby="prepare-title">
+      <div class="headline"><h2 id="prepare-title">Вопросы</h2><button id="add" type="button" disabled>Добавить вопрос</button></div>
+      <label class="field" for="catalog">Готовый вопрос</label>
+      <div class="question-row">
+        <select id="catalog" disabled></select>
+        <button id="edit" type="button" disabled>Редактировать</button>
+        <button id="show" type="button" class="primary" disabled>Показать вопрос</button>
+      </div>
+      <label id="side-field" class="side-field" hidden>Размещение оверлея
+        <select id="side" disabled><option value="left">Левая треть</option><option value="right">Правая треть</option></select>
+      </label>
+    </section>
+    <section class="panel" aria-labelledby="live-title">
+      <div class="headline"><h2 id="live-title">Управление эфиром</h2><span id="live" class="badge" role="status">Подключение…</span></div>
+      <p class="active-question" id="active-question">Выберите готовый вопрос и покажите его в эфире.</p>
+      <div id="options" class="options" role="group" aria-label="Ответы"></div>
+      <div class="actions">
+        <button id="wrong" class="wrong" type="button" disabled hidden>Неверный ответ</button>
+        <button id="fifty" type="button" disabled hidden>50:50</button>
+        <button id="reveal" type="button" class="primary" disabled hidden>Показать ответ</button>
+        <button id="toggle" type="button" disabled>Скрыть оверлей</button>
+      </div>
+      <p class="error" id="action-error" role="alert" hidden></p>
+    </section>
+  </main>
+  <dialog id="question-dialog" aria-labelledby="dialog-title">
+    <form id="question-form">
+      <h2 id="dialog-title"></h2>
+      <label class="field" for="text">Вопрос</label>
+      <textarea id="text" rows="2" maxlength="140" required></textarea>
+      <div class="headline"><h3>Ответы</h3><button id="add-answer" type="button" hidden>Добавить ответ</button></div>
+      <p id="correct-hint" hidden>Отметьте один правильный вариант.</p>
+      <div id="answer-fields"></div>
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="delete" class="wrong" type="button" hidden>Удалить вопрос</button>
+        <div><button id="cancel" type="button">Отмена</button><button id="save" class="primary" type="submit">Сохранить</button></div>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

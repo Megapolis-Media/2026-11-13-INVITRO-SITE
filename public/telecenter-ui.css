@@ -154,6 +154,10 @@
  font:400 clamp(1rem,1.15vw,1.125rem)/1.45 var(--ui-font);color:var(--ui-muted);margin:12px 0 20px;max-width:45ch;
 }
 #telecenter #games .studio-heading {gap:var(--ui-column-gap);align-items:center;margin:0 0 var(--ui-panel)}
+@media(min-width:761px) {
+ #telecenter #promo .ny-promo-head p {max-width:60ch}
+ #telecenter #games .studio-heading h2+p {max-width:66ch}
+}
 #telecenter #games .studio-heading :is(h2+p,.ny-kicker) {margin-bottom:0}
 #telecenter #games .studio-heading .ny-kicker {color:var(--ui-muted);margin-block:0 12px;font-size:.8125rem;letter-spacing:.085em}
 #telecenter #games .studio-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2vw,24px);margin:0}
@@ -218,7 +222,8 @@
 #telecenter #tickets .ticket-print figcaption {margin:0 0 7px;color:var(--ui-muted);font:650 .8125rem/1.25 var(--ui-font)}
 #telecenter .ny-site #ticket-count {padding-block:clamp(16px,2.5vw,36px)}
 @media(prefers-reduced-motion:no-preference) {
- #telecenter .ny-site .ticket-cta:not(:hover,:focus-visible,:active) {
+ #telecenter .ny-site .ticket-cta:not(:hover,:focus-visible,:active),
+ #telecenter .ny-modal .ticket-cta:not(:active) {
   animation:ticket-cta-pulse 3s ease-out infinite;
  }
 }

@@ -1,0 +1,29 @@
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100svh; background: #eff7f8; color: #0b2231; font: 16px/1.45 "Segoe UI", Arial, sans-serif; }
+.width { width: min(100% - 2rem, 74rem); margin-inline: auto; }
+.top { padding-block: .85rem; border-bottom: 1px solid #c8dce2; background: #fff; }
+.brand { display: flex; align-items: center; gap: .75rem; }
+.wordmark { display: block; width: clamp(7rem, 19vw, 10rem); height: auto; }
+main { padding-block: clamp(1.5rem, 4.5vh, 3rem); }
+h1 { margin: 0 0 1.25rem; font-size: clamp(1.95rem, 5vw, 3rem); line-height: 1.04; letter-spacing: -.05em; }
+.games { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr)); gap: .65rem; padding: 0; margin: 0; list-style: none; }
+.game { padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid #c8dce2; border-radius: 1rem; background: #fff; box-shadow: 0 .4rem 1.8rem #1c627212; }
+.game h2 { margin: 0; font-size: 1.3rem; letter-spacing: -.03em; }
+.game > p { min-height: 2lh; font-size: .9rem; }
+.game p { margin: .25rem 0 0; color: #456372; }
+.game .error { margin-top: .75rem; color: #a12e21; }
+.game-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
+.control { display: inline-flex; gap: .45rem; align-items: center; justify-content: center; min-height: 44px; padding: .5rem .85rem; border: 1px solid #c8dce2; border-radius: .55rem; color: #123647; font-weight: 650; text-decoration: none; }
+.control:hover { background: #e8f7fa; }
+.control:focus-visible { outline: 3px solid #ff5601; outline-offset: 3px; }
+.primary { border-color: #005564; background: #005564; color: #fff; }
+.primary:hover { background: #006d80; }
+.game-heading { display: grid; justify-items: start; gap: .35rem; }
+.game-status { padding: .25rem .55rem; border-radius: .35rem; background: #eff7f8; color: #456372; font-size: .79rem; font-weight: 700; }
+.game-status[data-live="true"] { background: #d7f4ef; color: #00554e; }
+.game-preview { position: relative; aspect-ratio: 16 / 9; margin-top: .8rem; overflow: hidden; border: 1px solid #163a47; border-radius: .65rem; background: repeating-conic-gradient(#102d3a 0 25%, #193c48 0 50%) 0 / 16px 16px; }
+.game-preview iframe { position: absolute; inset: 0 auto auto 0; display: block; width: 1280px; height: 720px; border: 0; transform-origin: top left; pointer-events: none; }
+.control { cursor: pointer; font: inherit; font-weight: 650; }
+.game-actions .control { padding-inline: .5rem; font-size: .86rem; }
+.control:disabled { opacity: .5; cursor: default; }
+.graphics-error { color: #a12e21; }

@@ -29,7 +29,7 @@ try {
     {id: 'first-ticket', title: 'Первый билет', file: 'INVITRO-ticket-112.svg', number: '1-111', earned: false},
     {id: 'second-ticket', title: 'Второй билет', file: 'INVITRO-ticket-113.svg', number: '1-112', earned: true},
   ]) {
-    await writeFile(join(output, ticket.file), standaloneTicket(ticket.number, participant.name, ticket.earned));
+    await writeFile(join(output, ticket.file), standaloneTicket(ticket.number, participant.name, ticket.earned, '', false));
     examples.push({...ticket, ...ticketMail(participant.email, participant.first, ticket.number)});
   }
   for (const {id, html} of examples) await writeFile(join(output, id + '.html'), html);

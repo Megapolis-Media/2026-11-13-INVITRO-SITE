@@ -296,7 +296,10 @@ try{
  assert.ok(ticketMessage.html.includes('>'+smtpTicket.value.number+'<'),'HTML displays the issued ticket number');
  assert.ok(ticketMessage.text.includes(smtpTicket.value.number),'Text displays the same ticket number');
  assert.equal(ticketMessage.attachments[0].encoding,'base64');
- assert.match(Buffer.from(ticketMessage.attachments[0].content,'base64').toString('utf8'),/<svg/);
+ const mailedSvg=Buffer.from(ticketMessage.attachments[0].content,'base64').toString('utf8');
+ assert.match(mailedSvg,/<svg/);
+ assert.ok(mailedSvg.includes(smtpTicket.value.number));
+ assert.doesNotMatch(mailedSvg,/23 декабря|23 ДЕКАБРЯ|12:00|invitrotv\.ru/);
  const studioWithSmtp=await studioRoute.GET(new Request('https://test.invalid/api/studio',{headers:authHeaders}));
  assert.equal((await studioWithSmtp.json()).mailReady,true);
  const smtpCard=await broadcast({kind:'postcard',template:'warm-radio',email:'colleague@company.test'},smtpSession,'smtp-test');

@@ -117,7 +117,7 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
     {scene.ticketText&&<p style={{whiteSpace:'pre-line'}}>{scene.ticketText}</p>}
     <div className="ticket-actions">
       <button data-ui-action="accent" className={'ny-button'+(!profile?' ticket-cta':'')} onClick={()=>setPanel('account')}>{profile?'Открыть мой билет':'Получить билет'} <Ticket size={18}/></button>
-      <details><summary data-ui-action="disclosure">Как выберут победителя?</summary><p>У каждого билета одинаковый шанс на выигрыш. В отдельной рубрике прямого эфира ведущий и топ-менеджеры ИНВИТРО вместе определят выигрышный номер.</p></details>
+      <details><summary data-ui-action="disclosure">Как выберут победителя?</summary><p>Шанс на победу есть у каждого! Кто же станет счастливчиком? Узнаем 23 декабря в 12.00 МСК.</p><p>Для участия – войдите в «Мой билет»!</p></details>
     </div>
   </div>
   <figure className="ticket-print">

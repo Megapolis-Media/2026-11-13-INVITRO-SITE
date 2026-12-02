@@ -4,6 +4,8 @@ export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => (
 
 function participantMailHtml(title: string, value: string, details: string, note: string) {
   const font = 'Arial, Helvetica, sans-serif';
+  const siteUrl = 'https://invitrotv.ru/';
+  const noteHtml = escapeHtml(note).replace(siteUrl, `<a href="${siteUrl}" style="color:#005564">${siteUrl}</a>`);
   return `<!doctype html>
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head>
@@ -21,7 +23,7 @@ function participantMailHtml(title: string, value: string, details: string, note
             <tr><td bgcolor="#e9f8fa" style="padding:14px 18px;border-left:4px solid #ff5601;border-radius:8px;color:#0b2231;font:700 34px/44px ${font};letter-spacing:3px">${escapeHtml(value)}</td></tr>
           </table>
           <p style="margin:18px 0 0;font-size:16px;line-height:24px">${escapeHtml(details)}</p>
-          <p style="margin:16px 0 0;padding-top:16px;border-top:1px solid #c9e9ee;font-size:16px;line-height:24px;color:#34535c">${escapeHtml(note)}</p>
+          <p style="margin:16px 0 0;padding-top:16px;border-top:1px solid #c9e9ee;font-size:16px;line-height:24px;color:#34535c">${noteHtml}</p>
         </td></tr>
       </table>
       <!--[if mso]></td></tr></table><![endif]-->
@@ -33,7 +35,7 @@ function participantMailHtml(title: string, value: string, details: string, note
 
 export function codeMail(to: string, code: string) {
   const details = 'Введите этот код на сайте. Он действует 10 минут. Никому не сообщайте его.';
-  const note = 'Если вы не запрашивали вход, пропустите это письмо.';
+  const note = 'Если вы не запрашивали вход, пропустите это письмо и перейдите на сайт Новогоднего Телецентра https://invitrotv.ru/, чтобы принять участие в праздничной лотерее!';
   return {
     to,
     subject: 'Код входа — НОВОГОДНИЙ ТЕЛЕЦЕНТР',

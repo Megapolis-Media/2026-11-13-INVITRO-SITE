@@ -3,6 +3,7 @@ import brandWordmark from './assets/brand-invitro-ru.svg?inline';
 type TicketPrint = {
   number: string;
   preview?: boolean;
+  showBroadcastDetails?: boolean;
   backdrop: string;
   name?: string;
   earned?: boolean;
@@ -21,7 +22,7 @@ function fittedLine(value: string, width: number, preferredSize: number, y: numb
 }
 
 /** Screen, print and mail share one die line, number layout and personalized type. */
-export function ticketArtwork({number, backdrop, name = '', earned = false, region = '', clipId = 'ticket-cut', embeddedFontCSS = '', preview = false}: TicketPrint) {
+export function ticketArtwork({number, backdrop, name = '', earned = false, region = '', clipId = 'ticket-cut', embeddedFontCSS = '', preview = false, showBroadcastDetails = !preview}: TicketPrint) {
   const digits = number.match(/^(\d{1,2})\s*[-–—]?\s*(\d{3})$/);
   const previewLines = ['Зарегистрируйтесь в «Мой билет»,', 'чтобы узнать номер своего билета'];
   const label = preview ? previewLines.join(' ') : digits ? `${digits[1]}-${digits[2]}` : number;
@@ -33,7 +34,7 @@ export function ticketArtwork({number, backdrop, name = '', earned = false, regi
     : digits
     ? `<text x="39" y="${personalized ? 503 : 570}" font-size="${personalized ? 159 : 195}" font-weight="700" letter-spacing="-4" fill="${ink}">${label}</text>`
     : fittedLine(number, 715, 93, 487, ink, 700);
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="${xml('Новогодний телецентр ИНВИТРО. '+(preview?'Пример билета. ':'Билет ')+label+(preview?'':'. 23 декабря, 12:00 МСК. invitrotv.ru'))}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="${xml('Новогодний телецентр ИНВИТРО. '+(preview?'Пример билета. ':'Билет ')+label+(showBroadcastDetails?'. 23 декабря, 12:00 МСК. invitrotv.ru':''))}">
   <title>${xml('Новогодний телецентр ИНВИТРО · '+label)}</title>
   <defs>${embeddedFontCSS ? `<style>${embeddedFontCSS}</style>` : ''}<clipPath id="${xml(clipId)}"><path d="${silhouette}"/></clipPath></defs>
   <g clip-path="url(#${xml(clipId)})" font-family="'Code Next', sans-serif">
@@ -47,9 +48,9 @@ export function ticketArtwork({number, backdrop, name = '', earned = false, regi
     ${personalized ? '<path d="M47 528H767" fill="none" stroke="#bcdde1" stroke-width="2" stroke-dasharray="8 8"/>' : ''}
     ${name.trim() ? fittedLine(name.trim(), 720, 36, 576, ink, 700) : ''}
     ${region.trim() ? fittedLine(region.trim(), 720, 28, 612, '#346375', 400) : ''}
-    ${preview ? '' : `<g fill="#003c50" text-anchor="middle">
+    ${showBroadcastDetails ? `<g fill="#003c50" text-anchor="middle">
       <text x="1054" y="594" font-weight="700" font-size="30">23 ДЕКАБРЯ · 12:00 МСК</text>
       <text x="1054" y="629" font-size="34" font-weight="700">invitrotv.ru</text>
-    </g>`}
+    </g>` : ''}
   </g></svg>`;
 }

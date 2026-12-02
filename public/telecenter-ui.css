@@ -222,7 +222,8 @@
 #telecenter #tickets .ticket-print figcaption {margin:0 0 7px;color:var(--ui-muted);font:650 .8125rem/1.25 var(--ui-font)}
 #telecenter .ny-site #ticket-count {padding-block:clamp(16px,2.5vw,36px)}
 @media(prefers-reduced-motion:no-preference) {
- #telecenter .ny-site .ticket-cta:not(:hover,:focus-visible,:active) {
+ #telecenter .ny-site .ticket-cta:not(:hover,:focus-visible,:active),
+ #telecenter .ny-modal .ticket-cta:not(:active) {
   animation:ticket-cta-pulse 3s ease-out infinite;
  }
 }

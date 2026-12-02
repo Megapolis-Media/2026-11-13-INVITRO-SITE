@@ -4,7 +4,7 @@ import backdrop from '@/lib/assets/ticket-kv.jpg?url';
 import {ticketArtwork} from '@/lib/ticket-art';
 import './ticket-3d.css';
 
-type Props = {number?: string; name?: string; earned?: boolean; celebrate?: boolean};
+type Props = {number?: string; name?: string; earned?: boolean; celebrate?: boolean; preview?: boolean};
 
 function tilt(e: PointerEvent<HTMLDivElement>) {
   if (e.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -19,9 +19,9 @@ function reset(e: PointerEvent<HTMLDivElement>) {
   e.currentTarget.style.removeProperty('--tilt-y');
 }
 
-export default function Ticket3D({number = 'ваш номер', name = '', earned = false, celebrate = false}: Props) {
+export default function Ticket3D({number = 'ваш номер', name = '', earned = false, celebrate = false, preview = false}: Props) {
   const clipId = 'iv-ticket-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const artwork = useMemo(() => ticketArtwork({number, name, earned, backdrop, clipId}), [number, name, earned, clipId]);
+  const artwork = useMemo(() => ticketArtwork({number, name, earned, backdrop, clipId, preview}), [number, name, earned, clipId, preview]);
   return <div className={'event-ticket' + (celebrate ? ' ticket-arrival' : '')} onPointerMove={tilt} onPointerLeave={reset}>
     <div className="event-ticket-face" dangerouslySetInnerHTML={{__html: artwork}}/>
   </div>;

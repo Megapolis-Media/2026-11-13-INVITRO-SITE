@@ -39,6 +39,46 @@ import Ticket3D from '@/components/ticket-3d';
 import SubmissionSignIn from '@/components/submission-sign-in';
 import SnowLayer from '@/components/snow-layer';
 const SupportChat = lazy(() => import('@/components/support-chat'));
+const organizerEmail = 'HR2@invitro.ru';
+
+function OrganizerContactDetails() {
+  const address = useRef<HTMLElement>(null);
+  const [feedback, setFeedback] = useState('');
+
+  async function copyAddress() {
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(organizerEmail);
+      copied = true;
+    } catch {
+      const selection = window.getSelection();
+      if (address.current && selection) {
+        const range = document.createRange();
+        range.selectNodeContents(address.current);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        try {
+          copied = document.execCommand('copy');
+        } catch {
+          // Leave the address selected for manual copying.
+        }
+        if (copied) selection.removeAllRanges();
+      }
+    }
+    setFeedback(copied ? 'Адрес скопирован' : 'Не удалось скопировать адрес. Скопируйте его вручную.');
+  }
+
+  return <>
+    <DialogTitle>Команда организаторов</DialogTitle>
+    <DialogDescription>Если у вас есть вопрос к организаторам, напишите нам на почту.</DialogDescription>
+    <div className="flex flex-wrap items-center gap-3">
+      <strong ref={address} className="select-all">{organizerEmail}</strong>
+      <button type="button" data-ui-action="secondary" onClick={copyAddress}>Скопировать адрес</button>
+    </div>
+    <p role="status" className="text-sm empty:sr-only">{feedback}</p>
+  </>;
+}
+
 const RADIO_STREAM='https://m1m128.hostingradio.ru:8074/invitro.m1m128.mp3';
 export default function Home(){const {config,mode,scene,preview}=useEvent();const [ballMotion,,motionReady]=useBallMotion();const dock=useRef<HTMLElement>(null),mixFrame=useRef(0),startingRadio=useRef(false);const [profile,setProfile]=useState<Participant|null>(null),[panel,setPanel]=useState(''),[playing,setPlaying]=useState(false),[sound,setSound]=useState(false),[radioBlocked,setRadioBlocked]=useState(false),[radioConnecting,setRadioConnecting]=useState(false),[notice,setNotice]=useState(''),[stats,setStats]=useState<Stats|null>(null),[requested,setRequested]=useState(false),[busy,setBusy]=useState(false);const audio=useRef<HTMLAudioElement>(null),video=useRef<HTMLVideoElement>(null),requestId=useRef(''),tuningTimer=useRef<ReturnType<typeof setTimeout>|null>(null),cancelTuning=useRef<(()=>void)|null>(null),audioGeneration=useRef(0);
 useEffect(()=>installRadioAudioUnlock(),[]);
@@ -164,8 +204,7 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
         <button type="button" data-ui-action="secondary">Команда организаторов</button>
       </DialogTrigger>
       <DialogContent className="ny-modal">
-        <DialogTitle>Команда организаторов</DialogTitle>
-        <DialogDescription>Если у вас есть вопрос к организаторам, напишите нам на <strong>HR2@invitro.ru</strong>.</DialogDescription>
+        <OrganizerContactDetails/>
       </DialogContent>
     </Dialog>
     <a data-ui-action="secondary" href="#home">Наверх</a>

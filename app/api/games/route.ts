@@ -22,56 +22,85 @@ function details(r:Row){
       clips:Array.from({length:7},(_,i)=>q.audio.replace(/7\.mp3$/, (i+1)+'.mp3')),answer:finished?q.title:undefined})};
 }
 
+// A page holds its latest unfinished round in each studio. Older rounds (including
+// those created before page IDs existed) still determine progress and replay order.
+async function startParticipantRound(user:string, game:Studio, pageId:string, now:number) {
+ const d=db();
+ const params=[user,game,JSON.stringify(playable[game].map(q=>q.id)),pageId,now];
+ const candidates=`WITH rounds AS (
+   SELECT id, question, solved, attempts, expires, page_id, rowid AS issued,
+          ROW_NUMBER() OVER (PARTITION BY page_id ORDER BY rowid DESC) AS position
+   FROM game_rounds WHERE user=?1 AND game=?2
+  ), history AS (
+   SELECT question, MAX(solved) AS solved, MAX(issued) AS last_issued,
+          MAX(CASE WHEN page_id<>?4 AND position=1 AND solved=0 AND attempts<6 AND expires>?5 THEN id END) AS held_round
+   FROM rounds GROUP BY question
+  ), tasks AS (
+   SELECT bank.value AS question, bank.key AS track_order, h.last_issued, h.held_round,
+          (c.question IS NOT NULL OR COALESCE(h.solved,0)=1) AS solved
+   FROM json_each(?3) bank
+   LEFT JOIN history h ON h.question=bank.value
+   LEFT JOIN game_completions c ON c.user=?1 AND c.game=?2 AND c.question=bank.value
+  ), eligible AS (
+   SELECT * FROM tasks WHERE solved=(SELECT MIN(solved) FROM tasks)
+  )`;
+ // The choice and the reservation are one SQLite write, including when two
+ // Workers receive starts for the same participant in the same millisecond.
+ const round=await d.prepare(`${candidates}
+  INSERT INTO game_rounds(id,user,game,question,page_id,created,expires)
+  SELECT ?6,?1,?2,question,?4,?5,?7 FROM eligible
+  WHERE held_round IS NULL
+    AND (SELECT COUNT(*) FROM game_rounds WHERE user=?1 AND created>?5-60000)<15
+  ORDER BY last_issued, CASE WHEN ?2='pelsh' THEN track_order ELSE random() END
+  LIMIT 1 RETURNING *, (SELECT SUM(solved) FROM tasks) AS played`)
+  .bind(...params,crypto.randomUUID(),now+3600000).first<Row & {played:number}>();
+ const headers={'Cache-Control':'no-store'};
+ if(round)return Response.json({round:{...details(round),played:round.played},totals},{headers});
+
+ const recent=await d.prepare('SELECT COUNT(*) AS n FROM game_rounds WHERE user=? AND created>?').bind(user,now-60000).first<{n:number}>();
+ if((recent?.n||0)>=15)throw fail('Слишком быстро. Подождите минуту.',429);
+ const held=await d.prepare(`${candidates} SELECT held_round AS id FROM eligible
+  WHERE held_round IS NOT NULL ORDER BY last_issued LIMIT 1`).bind(...params).first<{id:string}>();
+ if(!held)throw fail('Список заданий обновился. Загрузите задание ещё раз.',409);
+ return Response.json({error:'Оставшиеся задания уже открыты в другой вкладке.',resumeRoundId:held.id},{status:409,headers});
+}
+
 export async function POST(req:Request){
  try{
   sameOrigin(req);
   const b=await req.json() as Record<string,unknown>,d=db(),now=Date.now();
+  const pageId=typeof b.practiceSession==='string'&&/^[a-f0-9-]{36}$/.test(b.practiceSession)?b.practiceSession:'';
   let user:string,guest=false;
   const headers:Record<string,string>={'Cache-Control':'no-store'};
   try{user=await identity(req)}catch(e){
    if((e as {status?:number}).status!==401)throw e;
    guest=true;
    const raw=req.headers.get('cookie')?.match(/(?:^|; )invitro_game=([a-f0-9-]{72})/)?.[1]||token();
-   const practiceSession=typeof b.practiceSession==='string'&&/^[a-f0-9-]{36}$/.test(b.practiceSession)?b.practiceSession:'';
-   user='guest:'+await hash(practiceSession?raw+':'+practiceSession:raw);
+   user='guest:'+await hash(pageId?raw+':'+pageId:raw);
    headers['Set-Cookie']=`invitro_game=${raw}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400`;
   }
   if(b.action==='start'){
    const game=b.game;
    if(game!=='yak'&&game!=='pelsh')throw fail('Выберите игру.');
-   const recent=await d.prepare('SELECT COUNT(*) AS n FROM game_rounds WHERE user=? AND created>?').bind(user,now-60000).first<{n:number}>();
-   if((recent?.n||0)>=15)throw fail('Слишком быстро. Подождите минуту.',429);
    const bank=playable[game];
    if(!bank.length)throw fail('Задания готовятся к эфиру.',503);
-   if(guest){
-    const question=(game==='pelsh'?bank[0]:bank[crypto.getRandomValues(new Uint32Array(1))[0]%bank.length]).id;
-    await d.prepare(`INSERT INTO game_rounds(id,user,game,question,created,expires)
-      SELECT ?,?,?,?,?,? WHERE NOT EXISTS(
-       SELECT 1 FROM game_rounds WHERE user=? AND game=? AND question IN (SELECT value FROM json_each(?))
-      )`).bind(crypto.randomUUID(),user,game,question,now,now+3600000,user,game,JSON.stringify(requiredIds[game])).run();
-    const round=await d.prepare(`SELECT * FROM game_rounds WHERE user=? AND game=? AND question IN (SELECT value FROM json_each(?))
-      ORDER BY solved DESC,(attempts>=6) DESC,created,id LIMIT 1`)
-     .bind(user,game,JSON.stringify(requiredIds[game])).first<Row>();
-    if(!round)throw fail('Не удалось загрузить тренировочное задание.',503);
-    return Response.json({round:{...details(round),played:round.solved?1:0},totals},{headers});
-   }
-   const history=await d.prepare(`SELECT question,MAX(solved) AS solved,MAX(created) AS last FROM (
-     SELECT question,solved,created FROM game_rounds WHERE user=? AND game=?
-     UNION ALL SELECT question,1,0 FROM game_completions WHERE user=? AND game=?
-   ) GROUP BY question`).bind(user,game,user,game).all<{question:string,solved:number,last:number}>();
-   const byId=new Map(history.results.map(h=>[h.question,h]));
-   const pending=bank.filter(q=>!byId.get(q.id)?.solved);
-   const candidates=pending.length?pending:bank;
-   const oldest=Math.min(...candidates.map(q=>byId.get(q.id)?.last||0));
-   const pool=candidates.filter(q=>(byId.get(q.id)?.last||0)===oldest);
-   const question=(game==='pelsh'?pool[0]:pool[crypto.getRandomValues(new Uint32Array(1))[0]%pool.length]).id;
-   const r:Row={id:crypto.randomUUID(),user,game,question,letters:'',attempts:0,solved:0,created:now,expires:now+3600000};
-   await d.prepare('INSERT INTO game_rounds(id,user,game,question,created,expires) VALUES(?,?,?,?,?,?)').bind(r.id,user,game,question,now,r.expires).run();
-   return Response.json({round:{...details(r),played:bank.length-pending.length},totals},{headers});
+   if(!guest)return await startParticipantRound(user,game,pageId||crypto.randomUUID(),now);
+   const recent=await d.prepare('SELECT COUNT(*) AS n FROM game_rounds WHERE user=? AND created>?').bind(user,now-60000).first<{n:number}>();
+   if((recent?.n||0)>=15)throw fail('Слишком быстро. Подождите минуту.',429);
+   const question=(game==='pelsh'?bank[0]:bank[crypto.getRandomValues(new Uint32Array(1))[0]%bank.length]).id;
+   await d.prepare(`INSERT INTO game_rounds(id,user,game,question,created,expires)
+     SELECT ?,?,?,?,?,? WHERE NOT EXISTS(
+      SELECT 1 FROM game_rounds WHERE user=? AND game=? AND question IN (SELECT value FROM json_each(?))
+     )`).bind(crypto.randomUUID(),user,game,question,now,now+3600000,user,game,JSON.stringify(requiredIds[game])).run();
+   const round=await d.prepare(`SELECT * FROM game_rounds WHERE user=? AND game=? AND question IN (SELECT value FROM json_each(?))
+     ORDER BY solved DESC,(attempts>=6) DESC,created,id LIMIT 1`)
+    .bind(user,game,JSON.stringify(requiredIds[game])).first<Row>();
+   if(!round)throw fail('Не удалось загрузить тренировочное задание.',503);
+   return Response.json({round:{...details(round),played:round.solved?1:0},totals},{headers});
   }
   const r=await d.prepare('SELECT * FROM game_rounds WHERE id=? AND user=? AND (expires>? OR ?=1)').bind(String(b.roundId||''),user,now,guest?1:0).first<Row>();
   if(!r)throw fail('Раунд завершён. Начните следующий.',404);
-  if(!r.solved&&r.attempts<6){
+  if(b.action!=='resume'&&!r.solved&&r.attempts<6){
    let correct=false,wrong=0,letter='';
    if(b.action==='letter'&&r.game==='yak'){
     letter=String(b.letter||'').toUpperCase().replaceAll('Ё','Е');

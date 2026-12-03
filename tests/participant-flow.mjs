@@ -422,6 +422,83 @@ try{
  assert.equal((await reset()).status,409);
  console.log('PASS: authorized registration reset, old ticket retirement, winner safeguards, fresh OTP and re-registration.');
 
+ // Start both HTTP handlers after their sessions are verified. This reliably makes a
+ // separate history read and later allocation race, without peeking at the game SQL.
+ async function twoTabStarts(game,cookie,tabs) {
+  let arrivals=0, release;
+  const gate=new Promise(resolve=>{release=resolve});
+  bindings.DB.prepare=query=>{
+   const statement=prepare(query);
+   if(query.startsWith('SELECT user FROM sessions WHERE')) {
+    const read=statement.first;
+    statement.first=async ()=>{
+     const row=await read();
+     if(++arrivals===2)release();
+     await gate;
+     return row;
+    };
+   }
+   return statement;
+  };
+  try {
+   return await Promise.all(tabs.map(async practiceSession=>{
+    const response=await games.POST(new Request('https://test.invalid/api/games',{
+     method:'POST',headers:{Origin:'https://test.invalid',Cookie:cookie},
+     body:JSON.stringify({action:'start',game,practiceSession})
+    }));
+    return {status:response.status,body:await response.json()};
+   }));
+  } finally {bindings.DB.prepare=prepare;}
+ }
+ const {hash}=await import(pathToFileURL(path.join(dir,'server.mjs')).href);
+ for(const game of ['yak','pelsh']) {
+  const bank=playable[game];
+  const user=crypto.randomUUID(),sessionToken=crypto.randomUUID(),cookie='invitro_session='+sessionToken;
+  sql.prepare('INSERT INTO participants(id,email,first,last,agglomeration,created) VALUES(?,?,?,?,?,?)')
+   .run(user,user+'@test.invalid','Тест','Две вкладки','Юг',clock);
+  sql.prepare('INSERT INTO sessions(hash,user,expires) VALUES(?,?,?)').run(await hash(sessionToken),user,clock+86400000);
+  const tabs=[crypto.randomUUID(),crypto.randomUUID()];
+  const roundQuestion=id=>sql.prepare('SELECT question FROM game_rounds WHERE id=? AND user=?').get(id,user)?.question;
+  const addCompleted=sql.prepare('INSERT INTO game_completions(user,game,question) VALUES(?,?,?)');
+  const priorRound=sql.prepare('INSERT INTO game_rounds(id,user,game,question,created,expires) VALUES(?,?,?,?,?,?)');
+
+  // Only the last task is unseen; both pre-fix requests deterministically selected it.
+  for(const [index,question] of bank.slice(0,-1).entries())
+   priorRound.run(crypto.randomUUID(),user,game,question.id,clock-7200000+index,clock-3600000);
+  const started=await twoTabStarts(game,cookie,tabs);
+  assert.deepEqual(started.map(r=>r.status),[200,200]);
+  const assigned=started.map(r=>roundQuestion(r.body.round.id));
+  assert.equal(new Set(assigned).size,2,game+': simultaneous starts must return distinct tasks');
+  assert.ok(assigned.includes(bank.at(-1).id),game+': the unseen task must be served');
+  assert.ok(started.every(r=>r.body.round.played===0),'Opening a round does not solve it');
+
+  // One unsolved task remains. Offer explicit resume instead of starting it twice.
+  clock+=4000000;
+  for(const question of bank.slice(0,-1))addCompleted.run(user,game,question.id);
+  const last=await twoTabStarts(game,cookie,tabs);
+  assert.deepEqual(last.map(r=>r.status).sort(),[200,409]);
+  const startedIndex=last.findIndex(r=>r.status===200),remainingRound=last[startedIndex].body.round;
+  const otherIndex=1-startedIndex,conflict=last[otherIndex].body;
+  assert.equal(roundQuestion(remainingRound.id),bank.at(-1).id);
+  assert.equal(remainingRound.played,bank.length-1);
+  assert.equal(conflict.resumeRoundId,remainingRound.id);
+  const resumed=await play({game,action:'resume',roundId:conflict.resumeRoundId,practiceSession:tabs[otherIndex]},cookie);
+  assert.equal(resumed.round.id,remainingRound.id);
+  assert.equal(resumed.round.played,bank.length-1);
+
+  // The fake clock is fixed; a full replay must rotate even for starts in the same millisecond.
+  clock+=4000000;
+  addCompleted.run(user,game,bank.at(-1).id);
+  const replayed=[];
+  for(let i=0;i<bank.length;i+=2) {
+   const pair=await twoTabStarts(game,cookie,tabs);
+   assert.ok(pair.every(r=>r.status===200&&r.body.round.played===bank.length));
+   replayed.push(...pair.map(r=>roundQuestion(r.body.round.id)));
+  }
+  assert.deepEqual(replayed.toSorted(),bank.map(q=>q.id).toSorted(),game+': each replay task is assigned once');
+ }
+ console.log('PASS: two tabs receive distinct words and melodies, resume the last task, and rotate a full replay.');
+
  console.log('PASS: legacy media accounting, concurrent uploads, storage and account quotas, editor reserve and bounded multipart.');
  console.log('PASS: SMTP readiness, legacy OTP, accepted and rejected codes, SVG ticket and postcard.');
  console.log('PASS: confirmed-account text and media, guest song orders, per-user limits, idempotency, private files and postcard delivery.');

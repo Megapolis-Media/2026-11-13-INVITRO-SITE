@@ -1,3 +1,11 @@
-import {db,lotteryConfig,responseError} from '@/lib/participant/server';
+import {lotteryConfig,ticketCounts,responseError} from '@/lib/participant/server';
 export const dynamic='force-dynamic';
-export async function GET(){try{const [c,n]=await Promise.all([lotteryConfig(),db().prepare("SELECT COUNT(*) AS tickets,COALESCE(SUM(CASE WHEN kind='registration' THEN 1 ELSE 0 END),0) AS participants FROM tickets").first<{tickets:number,participants:number}>()]);return Response.json({registeredTickets:n?.tickets||0,registeredParticipants:n?.participants||0,totalTickets:c.groups*729,totalParticipants:Math.floor(c.groups*729/2),registrationOpen:!!c.open,updatedAt:new Date().toISOString()},{headers:{'Cache-Control':'no-store'}})}catch(e){return responseError(e)}}
+export async function GET(){
+ try{
+  const config=await lotteryConfig();
+  const counts=await ticketCounts(config.groups);
+  return Response.json({registeredTickets:counts.tickets,registeredParticipants:counts.participants,
+   totalTickets:counts.totalTickets,totalParticipants:counts.totalParticipants,
+   registrationOpen:!!config.open,updatedAt:new Date().toISOString()},{headers:{'Cache-Control':'no-store'}});
+ }catch(e){return responseError(e)}
+}

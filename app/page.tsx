@@ -16,7 +16,7 @@ import InlineGames from '@/components/inline-games';
 import RadioDial from '@/components/radio-dial';
 import ParticipantPanel from '@/components/participant-panel';
 import GuestGreeting from '@/components/guest-greeting';
-import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
+import {Dialog,DialogContent,DialogTitle,DialogDescription,DialogTrigger} from '@/components/ui/dialog';
 import {api,Participant} from '@/lib/participant/client';
 import {sendBroadcast} from '@/lib/broadcast/catalog';
 import {subscribeStats,Stats} from '@/lib/lottery/data';
@@ -39,6 +39,46 @@ import Ticket3D from '@/components/ticket-3d';
 import SubmissionSignIn from '@/components/submission-sign-in';
 import SnowLayer from '@/components/snow-layer';
 const SupportChat = lazy(() => import('@/components/support-chat'));
+const organizerEmail = 'HR2@invitro.ru';
+
+function OrganizerContactDetails() {
+  const address = useRef<HTMLElement>(null);
+  const [feedback, setFeedback] = useState('');
+
+  async function copyAddress() {
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(organizerEmail);
+      copied = true;
+    } catch {
+      const selection = window.getSelection();
+      if (address.current && selection) {
+        const range = document.createRange();
+        range.selectNodeContents(address.current);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        try {
+          copied = document.execCommand('copy');
+        } catch {
+          // Leave the address selected for manual copying.
+        }
+        if (copied) selection.removeAllRanges();
+      }
+    }
+    setFeedback(copied ? 'Адрес скопирован' : 'Не удалось скопировать адрес. Скопируйте его вручную.');
+  }
+
+  return <>
+    <DialogTitle>Команда организаторов</DialogTitle>
+    <DialogDescription>Если у вас есть вопрос к организаторам, напишите нам на почту.</DialogDescription>
+    <div className="flex flex-wrap items-center gap-3">
+      <strong ref={address} className="select-all">{organizerEmail}</strong>
+      <button type="button" data-ui-action="secondary" onClick={copyAddress}>Скопировать адрес</button>
+    </div>
+    <p role="status" className="text-sm empty:sr-only">{feedback}</p>
+  </>;
+}
+
 const RADIO_STREAM='https://m1m128.hostingradio.ru:8074/invitro.m1m128.mp3';
 export default function Home(){const {config,mode,scene,preview}=useEvent();const [ballMotion,,motionReady]=useBallMotion();const dock=useRef<HTMLElement>(null),mixFrame=useRef(0),startingRadio=useRef(false);const [profile,setProfile]=useState<Participant|null>(null),[panel,setPanel]=useState(''),[playing,setPlaying]=useState(false),[sound,setSound]=useState(false),[radioBlocked,setRadioBlocked]=useState(false),[radioConnecting,setRadioConnecting]=useState(false),[notice,setNotice]=useState(''),[stats,setStats]=useState<Stats|null>(null),[requested,setRequested]=useState(false),[busy,setBusy]=useState(false);const audio=useRef<HTMLAudioElement>(null),video=useRef<HTMLVideoElement>(null),requestId=useRef(''),tuningTimer=useRef<ReturnType<typeof setTimeout>|null>(null),cancelTuning=useRef<(()=>void)|null>(null),audioGeneration=useRef(0);
 useEffect(()=>installRadioAudioUnlock(),[]);
@@ -117,7 +157,7 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
     {scene.ticketText&&<p style={{whiteSpace:'pre-line'}}>{scene.ticketText}</p>}
     <div className="ticket-actions">
       <button data-ui-action="accent" className={'ny-button'+(!profile?' ticket-cta':'')} onClick={()=>setPanel('account')}>{profile?'Открыть мой билет':'Получить билет'} <Ticket size={18}/></button>
-      <details><summary data-ui-action="disclosure">Как выберут победителя?</summary><p>Шанс на победу есть у каждого! Кто же станет счастливчиком? Узнаем 23 декабря в 12.00 МСК.</p><p>Для участия – войдите в «Мой билет»!</p></details>
+      <details><summary data-ui-action="disclosure">Как выберут победителя?</summary><p>Шанс на победу есть у каждого! Чей номер билета станет счастливым? Узнаем 23 декабря в 12.00 МСК.</p><p>Номера своих билетов ищите на вкладке «Мой билет»!</p></details>
     </div>
   </div>
   <figure className="ticket-print">
@@ -148,13 +188,28 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
   <div className="ny-counter ticket-count">
     <RegistrationCounter count={stats?.registeredTickets??null}/>
     <div className="ticket-count-status">{stats
-      ? <><span>{stats.registeredParticipants?.toLocaleString('ru-RU')??'—'} сотрудников · {stats.registeredTickets.toLocaleString('ru-RU')} билетов</span><span>{stats.registrationOpen?'Регистрация открыта':'Регистрация пока закрыта'}</span></>
+      ? <span>{stats.registrationOpen?'Регистрация открыта':'Регистрация пока закрыта'}</span>
       : <span>Подключаем счётчик…</span>}
     </div>
   </div>
 </section>}
 </div>
-<footer id="contacts" className="ny-footer"><img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/><span>НОВОГОДНИЙ ТЕЛЕЦЕНТР<br/>23 декабря · 12:00 МСК</span><div className="footer-contacts"><button ref={supportButton} data-ui-action="secondary" onClick={()=>{restoreSupportFocus.current=true;setPanel('support')}}>Техническая поддержка</button><a data-ui-action="secondary" href="mailto:HR2@invitro.ru">Команда организаторов</a><a data-ui-action="secondary" href="#home">Наверх</a></div></footer></main>
+<footer id="contacts" className="ny-footer">
+  <img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/>
+  <span>НОВОГОДНИЙ ТЕЛЕЦЕНТР<br/>23 декабря · 12:00 МСК</span>
+  <div className="footer-contacts">
+    <button ref={supportButton} data-ui-action="secondary" onClick={()=>{restoreSupportFocus.current=true;setPanel('support')}}>Техническая поддержка</button>
+    <Dialog>
+      <DialogTrigger asChild>
+        <button type="button" data-ui-action="secondary">Команда организаторов</button>
+      </DialogTrigger>
+      <DialogContent className="ny-modal">
+        <OrganizerContactDetails/>
+      </DialogContent>
+    </Dialog>
+    <a data-ui-action="secondary" href="#home">Наверх</a>
+  </div>
+</footer></main>
 <aside ref={dock} className="ny-dock" aria-label="Управление эфиром">{mode!=='live'&&scene.blocks.radio&&<button data-ui-action="solid" onClick={()=>void toggleRadio()} aria-label={playing?'Остановить радио':radioBlocked?'Включить звук радио':'Включить радио'}>{playing?<Square size={19}/>:<Play size={19}/>}<span className="ui-full-label">{radioConnecting?'Настройка':playing?'Стоп':radioBlocked?'Включить звук':'Радио'}</span><span className="ui-short-label" aria-hidden="true">{playing?'Стоп':radioBlocked?'Звук':'Радио'}</span></button>}{(playing||radioConnecting)&&scene.blocks.radio&&mode!=='live'&&<div className="ny-dock-track"><img src="/favicon.svg" alt=""/><span>ИНВИТРО FM<small>{radioConnecting?'Подключение…':'В эфире'}</small></span></div>}<button data-ui-action="secondary" aria-label="Мой билет" onClick={()=>setPanel('account')}><Ticket size={19}/><span>Мой билет</span></button>{scene.blocks.promo&&<a data-ui-action="secondary" href="#promo"><Tv size={19}/><span>Эфир</span></a>}</aside>
 {notice&&<div className="ny-notice" role="status">{notice}<button data-ui-action="icon" aria-label="Закрыть уведомление" onClick={()=>setNotice('')}>×</button></div>}
 <Dialog open={!!panel} onOpenChange={o=>{if(!o)setPanel('')}}>
@@ -163,8 +218,10 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
     restoreSupportFocus.current=false;
     if (supportButton.current) { event.preventDefault(); supportButton.current.focus(); }
   }}>
-    <DialogTitle>{panel==='support'?'Техническая поддержка':panel==='greeting'?'Привет в эфир':'ваш билет'}</DialogTitle>
-    {(panel!=='greeting'||profile)&&<DialogDescription>{panel==='support'?'Создайте обращение или откройте переписку.':panel==='greeting'?'Поздравьте коллег — редактор передаст ваши слова в эфир.':'Войдите по адресу корпоративной электронной почты. После регистрации вы сразу получите первый лотерейный билет.'}</DialogDescription>}
+    <DialogTitle>{panel==='support'?'Техническая поддержка':panel==='greeting'?'Привет в эфир':'Ваш билет'}</DialogTitle>
+    {panel==='support'&&<DialogDescription>Создайте обращение или откройте переписку.</DialogDescription>}
+    {panel==='greeting'&&profile&&<DialogDescription>Поздравьте коллег — редактор передаст ваши слова в эфир.</DialogDescription>}
+    {panel==='account'&&!profile&&<DialogDescription>Войдите по адресу корпоративной электронной почты. После регистрации вы сразу получите первый лотерейный билет.</DialogDescription>}
     {panel==='support'?<Suspense fallback={<p role="status">Открываем чат поддержки…</p>}><SupportChat key={profile?.id ?? 'guest'} onSignIn={()=>setPanel('account')}/></Suspense>
       :panel!=='account'&&!profile?<SubmissionSignIn onSignIn={()=>setPanel('account')} message="Чтобы передать привет коллегам, войдите в «Мой билет»" buttonLabel="Мой билет" pulse/>
       :panel==='greeting'&&profile?<GuestGreeting profile={profile}/>

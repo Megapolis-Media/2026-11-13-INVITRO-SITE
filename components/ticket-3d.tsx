@@ -21,7 +21,7 @@ function reset(e: PointerEvent<HTMLDivElement>) {
 
 export default function Ticket3D({number = 'ваш номер', name = '', earned = false, celebrate = false, preview = false}: Props) {
   const clipId = 'iv-ticket-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const artwork = useMemo(() => ticketArtwork({number, name, earned, backdrop, clipId, preview}), [number, name, earned, clipId, preview]);
+  const artwork = useMemo(() => ticketArtwork({number, name, earned, backdrop, clipId, preview, showBroadcastDetails: false}), [number, name, earned, clipId, preview]);
   return <div className={'event-ticket' + (celebrate ? ' ticket-arrival' : '')} onPointerMove={tilt} onPointerLeave={reset}>
     <div className="event-ticket-face" dangerouslySetInnerHTML={{__html: artwork}}/>
   </div>;

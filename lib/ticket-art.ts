@@ -24,7 +24,7 @@ function fittedLine(value: string, width: number, preferredSize: number, y: numb
 /** Screen, print and mail share one die line, number layout and personalized type. */
 export function ticketArtwork({number, backdrop, name = '', earned = false, region = '', clipId = 'ticket-cut', embeddedFontCSS = '', preview = false, showBroadcastDetails = !preview}: TicketPrint) {
   const digits = number.match(/^(\d{1,2})\s*[-–—]?\s*(\d{3})$/);
-  const previewLines = ['Войдите в «Мой билет»,', 'чтобы узнать номер своего билета'];
+  const previewLines = ['Нажмите «Мой билет»,', 'чтобы узнать номер своего билета'];
   const label = preview ? previewLines.join(' ') : digits ? `${digits[1]}-${digits[2]}` : number;
   const ink = '#004b60';
   const silhouette = 'M29 0H818a6 6 0 0 0 12 0H1251Q1280 0 1280 29V299a21 21 0 0 0 0 42V611Q1280 640 1251 640H830a6 6 0 0 0-12 0H29Q0 640 0 611V341a21 21 0 0 0 0-42V29Q0 0 29 0Z';

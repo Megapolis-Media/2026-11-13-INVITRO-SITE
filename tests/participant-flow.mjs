@@ -4,19 +4,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import ts from 'typescript';
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),'invitro-tests-')),sql=new DatabaseSync(':memory:');
 for(const name of (await fs.readdir('drizzle')).filter(n=>n.endsWith('.sql')).sort())sql.exec(await fs.readFile('drizzle/'+name,'utf8'));
-function prepare(query){let args=[];const q={bind(...v){args=v;return q},async first(){return sql.prepare(query).get(...args)||null},async all(){return{results:sql.prepare(query).all(...args)}},async run(){return sql.prepare(query).run(...args)}};return q}
-const objects=new Map();const bindings={DB:{prepare,async batch(list){sql.exec('BEGIN');try{const v=await Promise.all(list.map(q=>q.run()));sql.exec('COMMIT');return v}catch(e){sql.exec('ROLLBACK');throw e}}},MEDIA:{async put(key,data){objects.set(key,await new Response(data).arrayBuffer())},async get(key){return objects.has(key)?{body:objects.get(key)}:null},async delete(key){objects.delete(key)}}};
+function prepare(query){let args=[];const q={bind(...v){args=v;return q},async first(){return sql.prepare(query).get(...args)||null},async all(){return{results:sql.prepare(query).all(...args)}},async run(){const result=sql.prepare(query).run(...args);return {...result,meta:{changes:result.changes}}}};return q}
+const objects=new Map();const bindings={DB:{prepare,async batch(list){sql.exec('BEGIN');try{const v=await Promise.all(list.map(q=>q.run()));sql.exec('COMMIT');return v}catch(e){sql.exec('ROLLBACK');throw e}}},MEDIA:{async put(key,data){objects.set(key,await new Response(data).arrayBuffer())},async get(key){return objects.has(key)?{body:objects.get(key)}:null},async delete(key){objects.delete(key)},async list(){return{truncated:false,objects:[...objects].map(([key,data])=>({key,size:data.byteLength}))}}}};
 globalThis.__testEnv=bindings;
 const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 // The real application modules run together; only platform bindings and bundled assets are local fixtures.
 const entries = {
- 'lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
+ 'lib/participant/media':'participant-media','lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
  'lib/mail/transport':'transport','lib/mail/templates':'templates','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
- 'app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
+ 'app/api/control/reset-registration/route':'reset-registration','app/api/control/export/route':'registry','app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
  'lib/broadcast/server':'broadcast-server','app/api/messages/route':'messages','app/api/studio/route':'studio',
@@ -43,11 +44,11 @@ await fs.writeFile(path.join(dir,'smtp.mjs'), `export default {createTransport(o
 const brandWordmark='data:image/svg+xml;base64,'+(await fs.readFile('lib/assets/brand-invitro-ru.svg')).toString('base64');
 await fs.writeFile(path.join(dir,'brand-wordmark.mjs'),`export default ${JSON.stringify(brandWordmark)};`);
 await fs.writeFile(path.join(dir,'image.mjs'),"export default 'data:image/jpeg;base64,';");
-const games=await import(path.join(dir,'games.mjs'));
-const {hasCompletedBothGames}=await import(path.join(dir,'game-types.mjs'));
-const {playable}=await import(path.join(dir,'bank.mjs'));
-const messagesRoute=await import(path.join(dir,'messages.mjs')),studioRoute=await import(path.join(dir,'studio.mjs'));
-const {POST,GET}=await import(path.join(dir,'route.mjs'));let session='',lastCode='',clock=Date.now();const actualNow=Date.now,actualFetch=globalThis.fetch;Date.now=()=>clock;globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');const code=JSON.parse(init.body).text.match(/код: (\d{6})/);if(code)lastCode=code[1];return new Response('{}',{status:200})};
+const games=await import(pathToFileURL(path.join(dir, 'games.mjs')).href);
+const {hasCompletedBothGames}=await import(pathToFileURL(path.join(dir, 'game-types.mjs')).href);
+const {playable}=await import(pathToFileURL(path.join(dir, 'bank.mjs')).href);
+const messagesRoute=await import(pathToFileURL(path.join(dir, 'messages.mjs')).href),studioRoute=await import(pathToFileURL(path.join(dir, 'studio.mjs')).href);
+const {POST,GET}=await import(pathToFileURL(path.join(dir, 'route.mjs')).href);let session='',lastCode='',clock=Date.now();const actualNow=Date.now,actualFetch=globalThis.fetch;Date.now=()=>clock;globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');const code=JSON.parse(init.body).text.match(/код: (\d{6})/);if(code)lastCode=code[1];return new Response('{}',{status:200})};
 async function call(action,data={},cookie=session,origin='https://test.invalid'){const r=await POST(new Request('https://test.invalid/api/participant',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Cookie:cookie,'cf-connecting-ip':'test'},body:JSON.stringify({action,...data})}));return{status:r.status,value:await r.json(),cookie:r.headers.get('set-cookie')}}
 try{
  assert.equal((await call('code',{email:'person@personal.test'})).status,403,'Closed registration is explicit');
@@ -64,13 +65,13 @@ try{
  await call('code',{email:'person@personal.test'});
  const verified=await call('verify',{email:'person@personal.test',code:lastCode});assert.equal(verified.status,200);session=verified.cookie.split(';')[0];assert.match(verified.cookie,/HttpOnly; Secure; SameSite=Lax/);
  assert.equal((await call('verify',{email:'person@personal.test',code:lastCode})).status,400,'OTP single-use');
- const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(p.status,200);assert.equal(p.value.tickets.length,1);assert.equal(p.value.number,'1-111');
+ const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(p.status,200);assert.equal(p.value.tickets.length,1);assert.match(p.value.number,/^1-[1-9]{3}$/);assert.notEqual(p.value.number,'1-111');
  const download=await GET(new Request('https://test.invalid/api/participant?ticket='+p.value.tickets[0].id,{headers:{Cookie:session}}));
  assert.equal(download.status,200);
  const downloadedSvg=await download.text();
  assert.ok(downloadedSvg.includes(brandWordmark),'Standalone ticket embeds the Cyrillic brand vector');
- assert.match(downloadedSvg,/>1-111<\/text>/,'The printed number separates the group with a hyphen');
- const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(again.value.tickets[0].id,112);assert.equal(sql.prepare('SELECT seq FROM sqlite_sequence WHERE name=?').get('tickets').seq,112,'Retry must not burn ticket numbers');
+ assert.ok(downloadedSvg.includes('>'+p.value.number+'</text>'),'The printed ticket displays the assigned number');
+ const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.deepEqual(again.value.tickets,p.value.tickets,'Retry returns the same registration ticket');
  assert.equal((await call('reward')).status,400,'No unearned ticket');
  async function play(body,cookie=session){
   const response=await games.POST(new Request('https://test.invalid/api/games',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:cookie},body:JSON.stringify(body)}));
@@ -124,8 +125,12 @@ try{
   assert.equal(result.profile.tickets.length,i===playable.yak.length-1?2:1,'Only completing both games awards the second ticket');
   clock+=61000;
  }
- const repeat=await call('reward');assert.equal(repeat.value.tickets.length,2);assert.equal(sql.prepare('SELECT seq FROM sqlite_sequence WHERE name=?').get('tickets').seq,113,'Second ticket is idempotent');
- const form=new FormData();form.set('file',new File([new Uint8Array([137,80,78,71])],'photo.png',{type:'image/png'}));form.set('kind','photo');form.set('consent','true');const up=await POST(new Request('https://test.invalid/api/participant',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:session},body:form}));assert.equal(up.status,200);const media=await up.json();assert.equal(objects.size,1);assert.equal((await GET(new Request('https://test.invalid/api/participant?media='+media.id,{headers:{Cookie:session}}))).status,200);assert.equal((await GET(new Request('https://test.invalid/api/participant?media='+media.id))).status,401,'Files are private');
+ const repeat=await call('reward');assert.equal(repeat.value.tickets.length,2);assert.equal(repeat.value.number,p.value.number,'The registration ticket stays first regardless of its number');assert.deepEqual((await call('reward')).value.tickets,repeat.value.tickets,'Second ticket is idempotent');
+ objects.set('event/legacy-fixture', new ArrayBuffer(17));
+ const form=new FormData();form.set('file',new File([new Uint8Array([137,80,78,71])],'photo.png',{type:'image/png'}));form.set('kind','photo');form.set('consent','true');const up=await POST(new Request('https://test.invalid/api/participant',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:session},body:form}));assert.equal(up.status,200);const media=await up.json();
+ assert.equal(sql.prepare("SELECT bytes FROM media_upload_usage WHERE object_key=''").get().bytes,17);
+ objects.delete('event/legacy-fixture');
+ assert.equal(objects.size,1);assert.equal((await GET(new Request('https://test.invalid/api/participant?media='+media.id,{headers:{Cookie:session}}))).status,200);assert.equal((await GET(new Request('https://test.invalid/api/participant?media='+media.id))).status,401,'Files are private');
  assert.equal((await call('message',{kind:'greeting',recipient:'Команда',body:'С Новым годом!',mediaId:media.id})).status,200);assert.equal((await call('deleteMedia',{id:media.id})).status,200);assert.equal(objects.size,0);
  const contact={email:'reply@example.test',body:'Тест обращения',recipient:'Поддержка'};
  assert.equal((await call('contact',contact,'')).status,401,'Guest contact requires sign-in');
@@ -139,7 +144,7 @@ try{
  globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');sentMail.push(JSON.parse(init.body));return new Response('{"id":"test-mail"}',{status:200})};
  async function broadcast(values={},cookie=session,ip='broadcast-test',origin='https://test.invalid'){
   const form=new FormData();
-  const base={id:crypto.randomUUID(),kind:'greeting',name:'Тестовый коллега',position:'Редактор',recipient:'Команда',body:'С Новым годом!',consent:'true',...values};
+  const base={id:crypto.randomUUID(),kind:'greeting',name:'Тестовый коллега',position:'Редактор',recipient:'Команда',body:'С Новым годом!',...(values.kind==='postcard'?{}:{consent:'true'}),...values};
   for(const [key,value] of Object.entries(base))form.set(key,value);
   const r=await messagesRoute.POST(new Request('https://test.invalid/api/messages',{method:'POST',headers:{Origin:origin,Cookie:cookie,'cf-connecting-ip':ip},body:form}));
   return {status:r.status,value:await r.json()};
@@ -198,6 +203,7 @@ try{
  assert.equal(studio.status,200);
  const studioData=await studio.json();
  assert.equal(studioData.posts.length,12);
+ assert.equal(studioData.posts.find(p=>p.id===cardId).body,null);
  assert.equal(studioData.posts.find(p=>p.id===greetingId).agglomeration,'Беларусь');
  assert.ok(studioData.posts.every(p=>!('ip' in p)));
  const studioMedia=await studioRoute.GET(new Request('https://test.invalid/api/studio?media='+rec.media_id,{headers:{Authorization:'Bearer test-editor'}}));
@@ -211,13 +217,14 @@ try{
  assert.match(logout.cookie, /invitro_session=; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=0/);
  assert.match(logout.cookie, /__Host-invitro-support=; Max-Age=0; Path=\/; Secure; HttpOnly; SameSite=Lax/);
  assert.equal((await broadcast({},session)).status,401,'Revoked session cannot submit');
- const control=await import(path.join(dir,'control.mjs'));
+ const control=await import(pathToFileURL(path.join(dir, 'control.mjs')).href);
  const search=async(query,authorized=true)=>{
   const response=await control.GET(new Request('https://test.invalid/api/control?'+query,
    {headers:authorized?{Authorization:'Bearer test-editor'}:{}}));
   return {status:response.status,data:await response.json()};
  };
- for(const [index,id] of [6023,6203,6221,6249,6429,7429,7001,10112].entries()){
+ for(const [index,id] of [112,6023,6203,6221,6249,6429,7429,7001,10112].entries()){
+  if(sql.prepare('SELECT 1 FROM tickets WHERE id=?').get(id))continue;
   const user='draw-fixture-'+index;
   sql.prepare('INSERT INTO participants(id,email,first,last,created) VALUES(?,?,?,?,?)').run(user,user+'@company.test','Тест','Розыгрыш',clock);
   sql.prepare('INSERT INTO tickets(id,user,kind,created) VALUES(?,?,?,?)').run(id,user,'registration',clock);
@@ -235,11 +242,33 @@ try{
  assert.equal((await search('ticket=07-428')).data.number,'7-428','Exact lookup still returns one ticket');
  assert.equal((await search('ticket=11-111')).data.number,'11-111');
  assert.equal((await search('ticket=1-111')).data.number,'1-111');
+ const roundResults=await search('round=7-428');
+ assert.equal(roundResults.status,200);
+ assert.ok(roundResults.data.matches.some(row=>row.number==='7-428'));
+ assert.ok(roundResults.data.matches.some(row=>row.number==='7-248'));
+ assert.ok(roundResults.data.matches.every(row=>row.number.endsWith('8')));
+ assert.equal((await search('round=7-428',false)).status,401);
  assert.equal((await search('ticket=07-824')).status,404,'Exact lookup does not fall back to issued permutations');
 
- const admin=await import(path.join(dir,'admin.mjs'));
+ const admin=await import(pathToFileURL(path.join(dir, 'admin.mjs')).href);
  const authHeaders={Authorization:'Bearer test-editor'};
- const adminReady=async()=>(await (await admin.GET(new Request('https://test.invalid/api/admin',{headers:authHeaders}))).json()).mailReady;
+ const registry=await import(pathToFileURL(path.join(dir,'registry.mjs')).href);
+ for(const [q,expected] of [['1-111',['1-111']],['1111',['1-111']],['111',['1-111','11-111']]]){
+  const res=await registry.GET(new Request('https://test.invalid/api/control/export?q='+q,{headers:authHeaders}));
+  assert.equal(res.status,200);
+  assert.deepEqual((await res.json()).rows.map(row=>row.number),expected);
+ }
+ const getReport=async()=>(await admin.GET(new Request('https://test.invalid/api/admin',{headers:authHeaders}))).json();
+ const adminReady=async()=>(await getReport()).mailReady;
+ const beforeRetirement=(await getReport()).counts;
+ sql.exec('SAVEPOINT stats_retirement');
+ // One valid ticket, one old suffix with a zero and one ticket outside the 13 configured groups.
+ for(const id of [12889,1,98112])sql.prepare('INSERT INTO cancelled_tickets(id,created) VALUES(?,?)').run(id,clock);
+ const afterRetirement=(await getReport()).counts;
+ assert.equal(afterRetirement.totalTickets,beforeRetirement.totalTickets-1);
+ assert.equal(afterRetirement.retired,beforeRetirement.retired+1);
+ assert.equal(afterRetirement.totalParticipants,Math.floor(afterRetirement.totalTickets/2));
+ sql.exec('ROLLBACK TO stats_retirement; RELEASE stats_retirement');
  globalThis.fetch=async (url,init)=>{
   assert.equal(url,'https://api.resend.com/emails');
   lastCode=JSON.parse(init.body).text.match(/код: (\d{6})/)[1];
@@ -305,6 +334,172 @@ try{
  const smtpCard=await broadcast({kind:'postcard',template:'warm-radio',email:'colleague@company.test'},smtpSession,'smtp-test');
  assert.equal(smtpCard.value.delivery,'sent');
  assert.match(smtpMessages.at(-1).html,/УТРЕННЯЯ ПОЧТА/);
+ const quota = await import(pathToFileURL(path.join(dir, 'participant-media.mjs')).href);
+ const sample = new File([new Uint8Array([1, 2, 3])], 'test.mp3', { type: 'audio/mpeg' });
+ const reserve = sql.prepare('INSERT INTO media_upload_usage (object_key, bytes, owner) VALUES (?, ?, ?)');
+ const clear = sql.prepare('DELETE FROM media_upload_usage WHERE object_key=?');
+ const used = sql.prepare('SELECT SUM(bytes) AS total FROM media_upload_usage').get().total;
+ reserve.run('site-quota-fixture', quota.mediaLimit - used - sample.size, null);
+ const concurrent = await Promise.allSettled([
+  quota.putMedia('event/quota-one', sample, sample.type),
+  quota.putMedia('event/quota-two', sample, sample.type),
+ ]);
+ assert.deepEqual(concurrent.map(result => result.status).sort(), ['fulfilled', 'rejected']);
+ assert.equal(concurrent.find(result => result.status==='rejected').reason.status, 507);
+ const uploadedKey = objects.has('event/quota-one') ? 'event/quota-one' : 'event/quota-two';
+ await quota.deleteMedia(uploadedKey);
+ await quota.putMedia('event/quota-retry', sample, sample.type);
+ await quota.deleteMedia('event/quota-retry');
+ clear.run('site-quota-fixture');
+
+ reserve.run('account-quota-fixture', quota.accountMediaLimit, 'quota-account');
+ await assert.rejects(quota.putMedia('participants/quota', sample, sample.type, 'quota-account'), { status: 507 });
+ clear.run('account-quota-fixture');
+
+ const participantUsed = sql.prepare('SELECT COALESCE(SUM(bytes),0) AS total FROM media_upload_usage WHERE owner IS NOT NULL').get().total;
+ reserve.run('participant-quota-fixture', quota.participantMediaLimit - participantUsed, 'other-accounts');
+ await assert.rejects(quota.putMedia('participants/quota', sample, sample.type, 'quota-account'), { status: 507 });
+ await quota.putMedia('event/editor-reserve', sample, sample.type);
+ await quota.deleteMedia('event/editor-reserve');
+ clear.run('participant-quota-fixture');
+
+ const largeBody = new ReadableStream({
+  start(controller) {
+   controller.enqueue(new TextEncoder().encode('--test\r\nContent-Disposition: form-data; name="file"; filename="clip.mp4"\r\n\r\n'));
+   controller.enqueue(new Uint8Array(1024 ** 2 + 5));
+   controller.close();
+  },
+ });
+ const chunked = new Request('https://test.invalid/api/messages', { method: 'POST',
+  headers: { 'content-type': 'multipart/form-data; boundary=test' }, body: largeBody, duplex: 'half' });
+ await assert.rejects(quota.readUploadForm(chunked, 0, 'Лимит файла'), { status: 413 });
+
+ const resetRoute=await import(pathToFileURL(path.join(dir,'reset-registration.mjs')).href);
+ const resetTicket=smtpTicket.value.tickets[0].id, resetUser=smtpTicket.value.id;
+ const reset=(user=resetUser,auth=authHeaders,origin='https://test.invalid')=>resetRoute.POST(new Request('https://test.invalid/api/control/reset-registration',{
+  method:'POST',headers:{...auth,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({ticket:resetTicket,participant:user})}));
+ assert.equal((await reset(resetUser,{})).status,401);
+ assert.equal((await reset(resetUser,authHeaders,'https://elsewhere.test')).status,403);
+ assert.equal((await reset('wrong-owner')).status,409);
+ sql.prepare('INSERT OR REPLACE INTO overlay_state(id,ticket,visible,updated) VALUES(1,?,1,?)').run(resetTicket,clock);
+ assert.equal((await reset()).status,409);
+ sql.exec('DELETE FROM overlay_state');
+ const winnerConfig=JSON.stringify({winners:[{ticket:resetTicket}]});
+ sql.prepare('INSERT OR REPLACE INTO event_control(id,draft,published,updated) VALUES(1,?,?,?)').run('{}',winnerConfig,clock);
+ assert.equal((await reset()).status,409);
+ sql.exec('DELETE FROM event_control');
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM cancelled_tickets WHERE id=?').get(resetTicket).n,0);
+ sql.prepare("UPDATE ticket_mail SET state='sending',attempted=? WHERE ticket=?").run(clock,resetTicket);
+ assert.equal((await reset()).status,409);
+ sql.prepare("UPDATE ticket_mail SET state='sent' WHERE ticket=?").run(resetTicket);
+ clock+=61000;
+ assert.equal((await call('code',{email:smtpEmail})).status,200);
+ const preResetOtp=smtpMessages.at(-1).text.match(/код: (\d{6})/)[1];
+
+ const resetBonus=11000+112;
+ sql.prepare("INSERT INTO tickets(id,user,kind,created) VALUES(?,?,'activity',?)").run(resetBonus,resetUser,clock);
+ sql.prepare("INSERT INTO game_completions(user,game,question) VALUES(?,'yak','test')").run(resetUser);
+ assert.deepEqual(await (await reset()).json(),{ok:true,removedTickets:2});
+ assert.equal((await reset()).status,409);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM tickets WHERE user=?').get(resetUser).n,0);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM ticket_mail WHERE ticket=?').get(resetTicket).n,0);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM game_completions WHERE user=?').get(resetUser).n,0);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM cancelled_tickets WHERE id IN (?,?)').get(resetTicket,resetBonus).n,2);
+ assert.equal((await GET(new Request('https://test.invalid/api/participant',{headers:{Cookie:smtpSession}}))).status,401);
+ assert.equal((await call('verify',{email:smtpEmail,code:preResetOtp})).status,400);
+ assert.throws(()=>sql.prepare('INSERT INTO overlay_state(id,ticket,visible,updated) VALUES(1,?,1,?)').run(resetTicket,clock),/ticket_cancelled/);
+ clock+=61000;
+ assert.equal((await call('code',{email:smtpEmail})).status,200);
+ const newOtp=smtpMessages.at(-1).text.match(/код: (\d{6})/)[1];
+ const resetLogin=await call('verify',{email:smtpEmail,code:newOtp});
+ assert.equal(resetLogin.status,200);
+ assert.equal(resetLogin.value.tickets.length,0);
+ assert.equal(resetLogin.value.first,'');
+ const reissued=await call('profile',{first:'Новый',last:'Участник',agglomeration:'Юг',consent:true},resetLogin.cookie.split(';')[0]);
+ assert.equal(reissued.status,200);
+ assert.equal(reissued.value.tickets.length,1);
+ assert.ok(![resetTicket,resetBonus].includes(reissued.value.tickets[0].id));
+ assert.equal((await reset()).status,409);
+ console.log('PASS: authorized registration reset, old ticket retirement, winner safeguards, fresh OTP and re-registration.');
+
+ // Start both HTTP handlers after their sessions are verified. This reliably makes a
+ // separate history read and later allocation race, without peeking at the game SQL.
+ async function twoTabStarts(game,cookie,tabs) {
+  let arrivals=0, release;
+  const gate=new Promise(resolve=>{release=resolve});
+  bindings.DB.prepare=query=>{
+   const statement=prepare(query);
+   if(query.startsWith('SELECT user FROM sessions WHERE')) {
+    const read=statement.first;
+    statement.first=async ()=>{
+     const row=await read();
+     if(++arrivals===2)release();
+     await gate;
+     return row;
+    };
+   }
+   return statement;
+  };
+  try {
+   return await Promise.all(tabs.map(async practiceSession=>{
+    const response=await games.POST(new Request('https://test.invalid/api/games',{
+     method:'POST',headers:{Origin:'https://test.invalid',Cookie:cookie},
+     body:JSON.stringify({action:'start',game,practiceSession})
+    }));
+    return {status:response.status,body:await response.json()};
+   }));
+  } finally {bindings.DB.prepare=prepare;}
+ }
+ const {hash}=await import(pathToFileURL(path.join(dir,'server.mjs')).href);
+ for(const game of ['yak','pelsh']) {
+  const bank=playable[game];
+  const user=crypto.randomUUID(),sessionToken=crypto.randomUUID(),cookie='invitro_session='+sessionToken;
+  sql.prepare('INSERT INTO participants(id,email,first,last,agglomeration,created) VALUES(?,?,?,?,?,?)')
+   .run(user,user+'@test.invalid','Тест','Две вкладки','Юг',clock);
+  sql.prepare('INSERT INTO sessions(hash,user,expires) VALUES(?,?,?)').run(await hash(sessionToken),user,clock+86400000);
+  const tabs=[crypto.randomUUID(),crypto.randomUUID()];
+  const roundQuestion=id=>sql.prepare('SELECT question FROM game_rounds WHERE id=? AND user=?').get(id,user)?.question;
+  const addCompleted=sql.prepare('INSERT INTO game_completions(user,game,question) VALUES(?,?,?)');
+  const priorRound=sql.prepare('INSERT INTO game_rounds(id,user,game,question,created,expires) VALUES(?,?,?,?,?,?)');
+
+  // Only the last task is unseen; both pre-fix requests deterministically selected it.
+  for(const [index,question] of bank.slice(0,-1).entries())
+   priorRound.run(crypto.randomUUID(),user,game,question.id,clock-7200000+index,clock-3600000);
+  const started=await twoTabStarts(game,cookie,tabs);
+  assert.deepEqual(started.map(r=>r.status),[200,200]);
+  const assigned=started.map(r=>roundQuestion(r.body.round.id));
+  assert.equal(new Set(assigned).size,2,game+': simultaneous starts must return distinct tasks');
+  assert.ok(assigned.includes(bank.at(-1).id),game+': the unseen task must be served');
+  assert.ok(started.every(r=>r.body.round.played===0),'Opening a round does not solve it');
+
+  // One unsolved task remains. Offer explicit resume instead of starting it twice.
+  clock+=4000000;
+  for(const question of bank.slice(0,-1))addCompleted.run(user,game,question.id);
+  const last=await twoTabStarts(game,cookie,tabs);
+  assert.deepEqual(last.map(r=>r.status).sort(),[200,409]);
+  const startedIndex=last.findIndex(r=>r.status===200),remainingRound=last[startedIndex].body.round;
+  const otherIndex=1-startedIndex,conflict=last[otherIndex].body;
+  assert.equal(roundQuestion(remainingRound.id),bank.at(-1).id);
+  assert.equal(remainingRound.played,bank.length-1);
+  assert.equal(conflict.resumeRoundId,remainingRound.id);
+  const resumed=await play({game,action:'resume',roundId:conflict.resumeRoundId,practiceSession:tabs[otherIndex]},cookie);
+  assert.equal(resumed.round.id,remainingRound.id);
+  assert.equal(resumed.round.played,bank.length-1);
+
+  // The fake clock is fixed; a full replay must rotate even for starts in the same millisecond.
+  clock+=4000000;
+  addCompleted.run(user,game,bank.at(-1).id);
+  const replayed=[];
+  for(let i=0;i<bank.length;i+=2) {
+   const pair=await twoTabStarts(game,cookie,tabs);
+   assert.ok(pair.every(r=>r.status===200&&r.body.round.played===bank.length));
+   replayed.push(...pair.map(r=>roundQuestion(r.body.round.id)));
+  }
+  assert.deepEqual(replayed.toSorted(),bank.map(q=>q.id).toSorted(),game+': each replay task is assigned once');
+ }
+ console.log('PASS: two tabs receive distinct words and melodies, resume the last task, and rotate a full replay.');
+
+ console.log('PASS: legacy media accounting, concurrent uploads, storage and account quotas, editor reserve and bounded multipart.');
  console.log('PASS: SMTP readiness, legacy OTP, accepted and rejected codes, SVG ticket and postcard.');
  console.log('PASS: confirmed-account text and media, guest song orders, per-user limits, idempotency, private files and postcard delivery.');
  console.log('PASS: mail gate, personal addresses, CSRF, OTP replay, sessions, profile, ticket idempotency, completion of both studios, two-ticket cap, private media, greetings, support and logout.');

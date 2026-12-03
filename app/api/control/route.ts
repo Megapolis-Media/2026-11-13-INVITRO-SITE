@@ -3,6 +3,16 @@ import {authorize,state,validate,verifiedWinners,lookup,matchingTickets,signatur
 import {db,sameOrigin,responseError,fail,ticketNumber} from '@/lib/participant/server';
 export const dynamic='force-dynamic';
 export async function GET(req:Request){try{authorize(req);const u=new URL(req.url);const drawn=u.searchParams.get('drawn');
+const round=u.searchParams.get('round');
+if(round!==null){
+ const id=exactTicketId(round);
+ if(id===null||!/^[1-9]{3}$/.test(String((id-1)%1000)))throw fail('Введите группу и три цифры от 1 до 9, например 12-746.');
+ const {results}=await db().prepare(`SELECT t.id,p.first,p.last,p.agglomeration FROM tickets t
+  JOIN participants p ON p.id=t.user WHERE (t.id-1)%10=? ORDER BY t.id`).bind((id-1)%10)
+  .all<{id:number;first:string;last:string;agglomeration:string}>();
+ const matches=results.map(row=>({number:ticketNumber(row.id),name:[row.first,row.last].join(' '),agglomeration:row.agglomeration}));
+ return Response.json({matches},{headers:{'Cache-Control':'no-store'}});
+}
 if(drawn!==null){
  const matches=await matchingTickets(drawn);
  return Response.json({matches:matches.map(ticket=>({...ticket,number:ticketNumber(ticket.id)}))},{headers:{'Cache-Control':'no-store'}});

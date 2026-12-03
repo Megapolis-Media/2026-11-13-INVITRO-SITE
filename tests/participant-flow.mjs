@@ -241,6 +241,12 @@ try{
  assert.equal((await search('ticket=07-428')).data.number,'7-428','Exact lookup still returns one ticket');
  assert.equal((await search('ticket=11-111')).data.number,'11-111');
  assert.equal((await search('ticket=1-111')).data.number,'1-111');
+ const roundResults=await search('round=7-428');
+ assert.equal(roundResults.status,200);
+ assert.ok(roundResults.data.matches.some(row=>row.number==='7-428'));
+ assert.ok(roundResults.data.matches.some(row=>row.number==='7-248'));
+ assert.ok(roundResults.data.matches.every(row=>row.number.endsWith('8')));
+ assert.equal((await search('round=7-428',false)).status,401);
  assert.equal((await search('ticket=07-824')).status,404,'Exact lookup does not fall back to issued permutations');
 
  const admin=await import(pathToFileURL(path.join(dir, 'admin.mjs')).href);

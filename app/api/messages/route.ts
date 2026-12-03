@@ -23,7 +23,7 @@ export async function POST(req:Request){
   const agglomeration=kind==='greeting'?get('agglomeration'):'';
   if(name.length<2||name.length>120||position.length>120||recipient.length<2||recipient.length>150||body.length>2000||track.length>200)throw fail('Проверьте имя, получателя и длину сообщения.');
   if(kind==='greeting'&&f.has('agglomeration')&&(agglomeration.length<2||agglomeration.length>120))throw fail('Проверьте название агломерации.');
-  if(f.get('consent')!=='true')throw fail('Разрешите передать поздравление редактору эфира.');
+  if(kind==='greeting'&&f.get('consent')!=='true')throw fail('Разрешите передать поздравление редактору эфира.');
   if(!body&&!attachment)throw fail('Добавьте текст или голосовое сообщение.');
   if(attachment&&(!user||attachment.size>participantFileLimit||!['image/jpeg','image/png','image/webp','audio/mpeg','audio/mp4','audio/webm','audio/ogg','audio/wav','video/mp4','video/webm','video/quicktime'].includes(type!)))throw fail('Прикрепите изображение, аудио или видео до 25 МБ.');
   if(kind==='postcard'&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||!postcards.some(t=>t.id===template)||!body||body.length>600||attachment))throw fail('Для открытки нужны адрес коллеги, шаблон и текст до 600 символов.');

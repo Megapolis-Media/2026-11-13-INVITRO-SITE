@@ -144,7 +144,7 @@ try{
  globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');sentMail.push(JSON.parse(init.body));return new Response('{"id":"test-mail"}',{status:200})};
  async function broadcast(values={},cookie=session,ip='broadcast-test',origin='https://test.invalid'){
   const form=new FormData();
-  const base={id:crypto.randomUUID(),kind:'greeting',name:'Тестовый коллега',position:'Редактор',recipient:'Команда',body:'С Новым годом!',consent:'true',...values};
+  const base={id:crypto.randomUUID(),kind:'greeting',name:'Тестовый коллега',position:'Редактор',recipient:'Команда',body:'С Новым годом!',...(values.kind==='postcard'?{}:{consent:'true'}),...values};
   for(const [key,value] of Object.entries(base))form.set(key,value);
   const r=await messagesRoute.POST(new Request('https://test.invalid/api/messages',{method:'POST',headers:{Origin:origin,Cookie:cookie,'cf-connecting-ip':ip},body:form}));
   return {status:r.status,value:await r.json()};
@@ -203,6 +203,7 @@ try{
  assert.equal(studio.status,200);
  const studioData=await studio.json();
  assert.equal(studioData.posts.length,12);
+ assert.equal(studioData.posts.find(p=>p.id===cardId).body,null);
  assert.equal(studioData.posts.find(p=>p.id===greetingId).agglomeration,'Беларусь');
  assert.ok(studioData.posts.every(p=>!('ip' in p)));
  const studioMedia=await studioRoute.GET(new Request('https://test.invalid/api/studio?media='+rec.media_id,{headers:{Authorization:'Bearer test-editor'}}));

@@ -16,7 +16,7 @@ import InlineGames from '@/components/inline-games';
 import RadioDial from '@/components/radio-dial';
 import ParticipantPanel from '@/components/participant-panel';
 import GuestGreeting from '@/components/guest-greeting';
-import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
+import {Dialog,DialogContent,DialogTitle,DialogDescription,DialogTrigger} from '@/components/ui/dialog';
 import {api,Participant} from '@/lib/participant/client';
 import {sendBroadcast} from '@/lib/broadcast/catalog';
 import {subscribeStats,Stats} from '@/lib/lottery/data';
@@ -154,7 +154,23 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
   </div>
 </section>}
 </div>
-<footer id="contacts" className="ny-footer"><img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/><span>НОВОГОДНИЙ ТЕЛЕЦЕНТР<br/>23 декабря · 12:00 МСК</span><div className="footer-contacts"><button ref={supportButton} data-ui-action="secondary" onClick={()=>{restoreSupportFocus.current=true;setPanel('support')}}>Техническая поддержка</button><a data-ui-action="secondary" href="mailto:HR2@invitro.ru">Команда организаторов</a><a data-ui-action="secondary" href="#home">Наверх</a></div></footer></main>
+<footer id="contacts" className="ny-footer">
+  <img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/>
+  <span>НОВОГОДНИЙ ТЕЛЕЦЕНТР<br/>23 декабря · 12:00 МСК</span>
+  <div className="footer-contacts">
+    <button ref={supportButton} data-ui-action="secondary" onClick={()=>{restoreSupportFocus.current=true;setPanel('support')}}>Техническая поддержка</button>
+    <Dialog>
+      <DialogTrigger asChild>
+        <button type="button" data-ui-action="secondary">Команда организаторов</button>
+      </DialogTrigger>
+      <DialogContent className="ny-modal">
+        <DialogTitle>Команда организаторов</DialogTitle>
+        <DialogDescription>Если у вас есть вопрос к организаторам, напишите нам на <strong>HR2@invitro.ru</strong>.</DialogDescription>
+      </DialogContent>
+    </Dialog>
+    <a data-ui-action="secondary" href="#home">Наверх</a>
+  </div>
+</footer></main>
 <aside ref={dock} className="ny-dock" aria-label="Управление эфиром">{mode!=='live'&&scene.blocks.radio&&<button data-ui-action="solid" onClick={()=>void toggleRadio()} aria-label={playing?'Остановить радио':radioBlocked?'Включить звук радио':'Включить радио'}>{playing?<Square size={19}/>:<Play size={19}/>}<span className="ui-full-label">{radioConnecting?'Настройка':playing?'Стоп':radioBlocked?'Включить звук':'Радио'}</span><span className="ui-short-label" aria-hidden="true">{playing?'Стоп':radioBlocked?'Звук':'Радио'}</span></button>}{(playing||radioConnecting)&&scene.blocks.radio&&mode!=='live'&&<div className="ny-dock-track"><img src="/favicon.svg" alt=""/><span>ИНВИТРО FM<small>{radioConnecting?'Подключение…':'В эфире'}</small></span></div>}<button data-ui-action="secondary" aria-label="Мой билет" onClick={()=>setPanel('account')}><Ticket size={19}/><span>Мой билет</span></button>{scene.blocks.promo&&<a data-ui-action="secondary" href="#promo"><Tv size={19}/><span>Эфир</span></a>}</aside>
 {notice&&<div className="ny-notice" role="status">{notice}<button data-ui-action="icon" aria-label="Закрыть уведомление" onClick={()=>setNotice('')}>×</button></div>}
 <Dialog open={!!panel} onOpenChange={o=>{if(!o)setPanel('')}}>

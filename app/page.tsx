@@ -148,7 +148,7 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
   <div className="ny-counter ticket-count">
     <RegistrationCounter count={stats?.registeredTickets??null}/>
     <div className="ticket-count-status">{stats
-      ? <><span>{stats.registeredParticipants?.toLocaleString('ru-RU')??'—'} сотрудников · {stats.registeredTickets.toLocaleString('ru-RU')} билетов</span><span>{stats.registrationOpen?'Регистрация открыта':'Регистрация пока закрыта'}</span></>
+      ? <span>{stats.registrationOpen?'Регистрация открыта':'Регистрация пока закрыта'}</span>
       : <span>Подключаем счётчик…</span>}
     </div>
   </div>

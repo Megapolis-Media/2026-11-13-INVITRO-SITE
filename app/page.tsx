@@ -116,7 +116,7 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
     <h2 id="ticket-title">ВАШ БИЛЕТ</h2>
     {scene.ticketText&&<p style={{whiteSpace:'pre-line'}}>{scene.ticketText}</p>}
     <div className="ticket-actions">
-      <button data-ui-action="accent" className={'ny-button'+(!profile?' ticket-cta':'')} onClick={()=>setPanel('account')}>{profile?'Открыть мой билет':'Получить билет'} <Ticket size={18}/></button>
+      <button data-ui-action="accent" className={'ny-button'+(!profile?' ticket-cta':'')} onClick={()=>setPanel('account')}>{profile?'Открыть мой билет':'Мой билет'} <Ticket size={18}/></button>
       <details><summary data-ui-action="disclosure">Как выберут победителя?</summary><p>Шанс на победу есть у каждого! Чей номер билета станет счастливым? Узнаем 23 декабря в 12.00 МСК.</p><p>Номера своих билетов ищите на вкладке «Мой билет»!</p></details>
     </div>
   </div>

@@ -17,7 +17,7 @@ const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKi
 const entries = {
  'lib/participant/media':'participant-media','lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
  'lib/mail/transport':'transport','lib/mail/templates':'templates','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
- 'app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
+ 'app/api/control/export/route':'registry','app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
  'lib/broadcast/server':'broadcast-server','app/api/messages/route':'messages','app/api/studio/route':'studio',
@@ -245,6 +245,12 @@ try{
 
  const admin=await import(pathToFileURL(path.join(dir, 'admin.mjs')).href);
  const authHeaders={Authorization:'Bearer test-editor'};
+ const registry=await import(pathToFileURL(path.join(dir,'registry.mjs')).href);
+ for(const [q,expected] of [['1-111',['1-111']],['1111',['1-111']],['111',['1-111','11-111']]]){
+  const res=await registry.GET(new Request('https://test.invalid/api/control/export?q='+q,{headers:authHeaders}));
+  assert.equal(res.status,200);
+  assert.deepEqual((await res.json()).rows.map(row=>row.number),expected);
+ }
  const adminReady=async()=>(await (await admin.GET(new Request('https://test.invalid/api/admin',{headers:authHeaders}))).json()).mailReady;
  globalThis.fetch=async (url,init)=>{
   assert.equal(url,'https://api.resend.com/emails');

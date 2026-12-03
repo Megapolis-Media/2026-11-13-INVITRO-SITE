@@ -1,7 +1,7 @@
 export const MODE:string='production';
 export type Stats={registeredTickets:number;totalTickets:number;registeredParticipants?:number;totalParticipants?:number;registrationOpen?:boolean;updatedAt:string;illustrative?:boolean};
 export const formatTicket=(g:number,n:number)=>{if(!Number.isInteger(g)||g<1||g>99||!Number.isInteger(n)||n<0||n>999)throw Error('Неверный номер');return `${g}-${String(n).padStart(3,'0')}`};
-export function parseStats(v:unknown):Stats{const s=v as Stats;if(!s||!Number.isInteger(s.registeredTickets)||s.registeredTickets<0||!Number.isInteger(s.totalTickets)||s.totalTickets<9477||!Number.isFinite(Date.parse(s.updatedAt)))throw Error('Invalid stats');return s}
+export function parseStats(v:unknown):Stats{const s=v as Stats;if(!s||!Number.isInteger(s.registeredTickets)||s.registeredTickets<0||!Number.isInteger(s.totalTickets)||s.totalTickets<s.registeredTickets||!Number.isFinite(Date.parse(s.updatedAt)))throw Error('Invalid stats');return s}
 export function subscribeStats(next:(s:Stats)=>void,status:(s:string)=>void){let closed=false,last=0,busy:AbortController|undefined,poll:ReturnType<typeof setInterval>|undefined;
 status('Подключаем счётчик…');
 const refresh=async()=>{if(busy||closed)return;const c=new AbortController();busy=c;const timer=setTimeout(()=>c.abort(),5000);try{const r=await fetch('/api/lottery/stats',{signal:c.signal,cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error();const s=parseStats(await r.json());if(!closed&&Date.parse(s.updatedAt)>=last){last=Date.parse(s.updatedAt);next(s);status(s.registrationOpen?'Обновлено только что':'Регистрация пока закрыта')}}catch{if(!closed)status(last?'Связь прервана · ждём обновления':'Счётчик временно недоступен')}finally{clearTimeout(timer);busy=undefined}};

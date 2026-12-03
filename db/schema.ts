@@ -25,3 +25,7 @@ export const supportGuestRate = sqliteTable('support_guest_rate', {
   attempts: integer('attempts').notNull(),
   expires: integer('expires').notNull(),
 }, table => [index('support_guest_rate_expires').on(table.expires)]);
+
+export const cancelledTickets=sqliteTable('cancelled_tickets',{
+ id:integer('id').primaryKey(),created:integer('created').notNull()
+});

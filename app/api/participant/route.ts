@@ -42,11 +42,24 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
   if(!/^\d{6}$/.test(code)||!emailPattern.test(email)||!secret)throw fail('Проверьте шестизначный код.');
   const digest=await hash(email+code+secret);
   const legacyDigest=cfg.RESEND_API_KEY&&cfg.RESEND_API_KEY!==secret?await hash(email+code+cfg.RESEND_API_KEY):digest;
-  await d.prepare('UPDATE codes SET attempts=attempts+1 WHERE email=?').bind(email).run();
-  const valid=await d.prepare('DELETE FROM codes WHERE email=? AND hash IN (?,?) AND expires>? AND attempts<=5 RETURNING email').bind(email,digest,legacyDigest,now).first();
-  if(!valid)throw fail('Код неверный или истёк. Запросите новый.');
-  if(!(await lotteryConfig()).open&&!await d.prepare('SELECT id FROM participants WHERE email=?').bind(email).first())throw fail('Регистрация закрыта.',403);
-  await d.prepare('INSERT OR IGNORE INTO participants(id,email,created) VALUES(?,?,?)').bind(crypto.randomUUID(),email,now).run();const user=(await d.prepare('SELECT id FROM participants WHERE email=?').bind(email).first<{id:string}>())!.id,t=token();await d.prepare('INSERT INTO sessions(hash,user,expires) VALUES(?,?,?)').bind(await hash(t),user,now+2592000000).run();return ok(await accountWithReward(user),{'Set-Cookie':cookie(t)});
+  // Consume the OTP and create its session together so resetting a registration
+  // also revokes a verification that was already in flight.
+  const validCode='SELECT email FROM codes WHERE email=? AND hash IN (?,?) AND expires>? AND attempts<=5';
+  const codeArgs=[email,digest,legacyDigest,now];
+  const t=token(),sessionHash=await hash(t);
+  const changes=await d.batch([
+   d.prepare('UPDATE codes SET attempts=attempts+1 WHERE email=?').bind(email),
+   d.prepare(`INSERT OR IGNORE INTO participants(id,email,created) SELECT ?,email,? FROM (${validCode})
+    WHERE EXISTS (SELECT 1 FROM lottery_settings WHERE id=1 AND open=1)`).bind(crypto.randomUUID(),now,...codeArgs),
+   d.prepare(`INSERT INTO sessions(hash,user,expires) SELECT ?,id,? FROM participants WHERE email IN (${validCode})`)
+    .bind(sessionHash,now+2592000000,...codeArgs),
+   d.prepare(`DELETE FROM codes WHERE email IN (${validCode})`).bind(...codeArgs)
+  ]);
+  if(!changes[3].meta.changes)throw fail('Код неверный или истёк. Запросите новый.');
+  if(!changes[2].meta.changes)throw fail('Регистрация закрыта.',403);
+  const session=await d.prepare('SELECT user FROM sessions WHERE hash=?').bind(sessionHash).first<{user:string}>();
+  if(!session)throw fail('Сессия завершена. Войдите ещё раз.',401);
+  return ok(await accountWithReward(session.user),{'Set-Cookie':cookie(t)});
  }
  const user=await identity(req);
  if(action==='contact'){
@@ -55,7 +68,9 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
  if(action==='logout'){const raw=req.headers.get('cookie')?.match(/(?:^|; )invitro_session=([^;]+)/)?.[1]||'';await d.prepare('DELETE FROM sessions WHERE hash=?').bind(await hash(raw)).run();const response=ok({ok:true},{'Set-Cookie':cookie('',0)});response.headers.append('Set-Cookie',expiredSupportCookie);return response}
  if(action==='profile'){
   const first=String(b.first||'').trim(),last=String(b.last||'').trim(),agglomeration=String(b.agglomeration||'');if(first.length<2||last.length<2||[first,last].some(s=>s.length>100)||!AGGLOMERATIONS.includes(agglomeration as any)||!b.consent)throw fail('Укажите агломерацию, фамилию, имя и согласие на участие.');
-  await d.batch([d.prepare('UPDATE participants SET first=?,last=?,agglomeration=? WHERE id=?').bind(first,last,agglomeration,user),issue(user,'registration'),issue(user,'activity'),queueMail(user)]);const a=await account(user);if(!a.tickets.length)throw fail('Регистрация закрыта или достигнут лимит участников. Билет пока не выдан.',409);await deliverUserTickets(user);return ok(a);
+  // The registration can be reset between identity() and this transaction.
+  const session=await hash(req.headers.get('cookie')?.match(/(?:^|; )invitro_session=([^;]+)/)?.[1]||'');
+  await d.batch([d.prepare('UPDATE participants SET first=?,last=?,agglomeration=? WHERE id=? AND EXISTS (SELECT 1 FROM sessions WHERE user=? AND hash=? AND expires>?)').bind(first,last,agglomeration,user,user,session,now),issue(user,'registration'),issue(user,'activity'),queueMail(user)]);const a=await account(user);if(!a.tickets.length)throw fail('Регистрация закрыта или достигнут лимит участников. Билет пока не выдан.',409);await deliverUserTickets(user);return ok(a);
  }
  if(action==='heartbeat'){await d.prepare('UPDATE participants SET seconds=seconds+CASE WHEN heartbeat>? AND heartbeat<=? THEN MIN(30,CAST((?-heartbeat)/1000 AS INTEGER)) ELSE 0 END,heartbeat=? WHERE id=? AND heartbeat<=?').bind(now-65000,now-25000,now,now,user,now-25000).run();return ok(await account(user))}
  if(action==='challenge'){if(!['yak','pelsh'].includes(b.game))throw fail('Студия не найдена.');await d.prepare('INSERT INTO challenges(id,user,game,created) VALUES(?,?,?,?) ON CONFLICT(user,game) DO UPDATE SET created=excluded.created,attempts=0').bind(crypto.randomUUID(),user,b.game,now).run();return ok({ready:true})}

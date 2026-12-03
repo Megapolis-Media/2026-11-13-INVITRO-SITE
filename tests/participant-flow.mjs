@@ -9,7 +9,7 @@ import {DatabaseSync} from 'node:sqlite';
 import ts from 'typescript';
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),'invitro-tests-')),sql=new DatabaseSync(':memory:');
 for(const name of (await fs.readdir('drizzle')).filter(n=>n.endsWith('.sql')).sort())sql.exec(await fs.readFile('drizzle/'+name,'utf8'));
-function prepare(query){let args=[];const q={bind(...v){args=v;return q},async first(){return sql.prepare(query).get(...args)||null},async all(){return{results:sql.prepare(query).all(...args)}},async run(){return sql.prepare(query).run(...args)}};return q}
+function prepare(query){let args=[];const q={bind(...v){args=v;return q},async first(){return sql.prepare(query).get(...args)||null},async all(){return{results:sql.prepare(query).all(...args)}},async run(){const result=sql.prepare(query).run(...args);return {...result,meta:{changes:result.changes}}}};return q}
 const objects=new Map();const bindings={DB:{prepare,async batch(list){sql.exec('BEGIN');try{const v=await Promise.all(list.map(q=>q.run()));sql.exec('COMMIT');return v}catch(e){sql.exec('ROLLBACK');throw e}}},MEDIA:{async put(key,data){objects.set(key,await new Response(data).arrayBuffer())},async get(key){return objects.has(key)?{body:objects.get(key)}:null},async delete(key){objects.delete(key)},async list(){return{truncated:false,objects:[...objects].map(([key,data])=>({key,size:data.byteLength}))}}}};
 globalThis.__testEnv=bindings;
 const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -17,7 +17,7 @@ const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKi
 const entries = {
  'lib/participant/media':'participant-media','lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
  'lib/mail/transport':'transport','lib/mail/templates':'templates','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
- 'app/api/control/export/route':'registry','app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
+ 'app/api/control/reset-registration/route':'reset-registration','app/api/control/export/route':'registry','app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
  'lib/broadcast/server':'broadcast-server','app/api/messages/route':'messages','app/api/studio/route':'studio',
@@ -65,13 +65,13 @@ try{
  await call('code',{email:'person@personal.test'});
  const verified=await call('verify',{email:'person@personal.test',code:lastCode});assert.equal(verified.status,200);session=verified.cookie.split(';')[0];assert.match(verified.cookie,/HttpOnly; Secure; SameSite=Lax/);
  assert.equal((await call('verify',{email:'person@personal.test',code:lastCode})).status,400,'OTP single-use');
- const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(p.status,200);assert.equal(p.value.tickets.length,1);assert.equal(p.value.number,'1-111');
+ const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(p.status,200);assert.equal(p.value.tickets.length,1);assert.match(p.value.number,/^1-[1-9]{3}$/);assert.notEqual(p.value.number,'1-111');
  const download=await GET(new Request('https://test.invalid/api/participant?ticket='+p.value.tickets[0].id,{headers:{Cookie:session}}));
  assert.equal(download.status,200);
  const downloadedSvg=await download.text();
  assert.ok(downloadedSvg.includes(brandWordmark),'Standalone ticket embeds the Cyrillic brand vector');
- assert.match(downloadedSvg,/>1-111<\/text>/,'The printed number separates the group with a hyphen');
- const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(again.value.tickets[0].id,112);assert.equal(sql.prepare('SELECT seq FROM sqlite_sequence WHERE name=?').get('tickets').seq,112,'Retry must not burn ticket numbers');
+ assert.ok(downloadedSvg.includes('>'+p.value.number+'</text>'),'The printed ticket displays the assigned number');
+ const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.deepEqual(again.value.tickets,p.value.tickets,'Retry returns the same registration ticket');
  assert.equal((await call('reward')).status,400,'No unearned ticket');
  async function play(body,cookie=session){
   const response=await games.POST(new Request('https://test.invalid/api/games',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:cookie},body:JSON.stringify(body)}));
@@ -125,7 +125,7 @@ try{
   assert.equal(result.profile.tickets.length,i===playable.yak.length-1?2:1,'Only completing both games awards the second ticket');
   clock+=61000;
  }
- const repeat=await call('reward');assert.equal(repeat.value.tickets.length,2);assert.equal(sql.prepare('SELECT seq FROM sqlite_sequence WHERE name=?').get('tickets').seq,113,'Second ticket is idempotent');
+ const repeat=await call('reward');assert.equal(repeat.value.tickets.length,2);assert.equal(repeat.value.number,p.value.number,'The registration ticket stays first regardless of its number');assert.deepEqual((await call('reward')).value.tickets,repeat.value.tickets,'Second ticket is idempotent');
  objects.set('event/legacy-fixture', new ArrayBuffer(17));
  const form=new FormData();form.set('file',new File([new Uint8Array([137,80,78,71])],'photo.png',{type:'image/png'}));form.set('kind','photo');form.set('consent','true');const up=await POST(new Request('https://test.invalid/api/participant',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:session},body:form}));assert.equal(up.status,200);const media=await up.json();
  assert.equal(sql.prepare("SELECT bytes FROM media_upload_usage WHERE object_key=''").get().bytes,17);
@@ -223,7 +223,8 @@ try{
    {headers:authorized?{Authorization:'Bearer test-editor'}:{}}));
   return {status:response.status,data:await response.json()};
  };
- for(const [index,id] of [6023,6203,6221,6249,6429,7429,7001,10112].entries()){
+ for(const [index,id] of [112,6023,6203,6221,6249,6429,7429,7001,10112].entries()){
+  if(sql.prepare('SELECT 1 FROM tickets WHERE id=?').get(id))continue;
   const user='draw-fixture-'+index;
   sql.prepare('INSERT INTO participants(id,email,first,last,created) VALUES(?,?,?,?,?)').run(user,user+'@company.test','Тест','Розыгрыш',clock);
   sql.prepare('INSERT INTO tickets(id,user,kind,created) VALUES(?,?,?,?)').run(id,user,'registration',clock);
@@ -257,7 +258,17 @@ try{
   assert.equal(res.status,200);
   assert.deepEqual((await res.json()).rows.map(row=>row.number),expected);
  }
- const adminReady=async()=>(await (await admin.GET(new Request('https://test.invalid/api/admin',{headers:authHeaders}))).json()).mailReady;
+ const getReport=async()=>(await admin.GET(new Request('https://test.invalid/api/admin',{headers:authHeaders}))).json();
+ const adminReady=async()=>(await getReport()).mailReady;
+ const beforeRetirement=(await getReport()).counts;
+ sql.exec('SAVEPOINT stats_retirement');
+ // One valid ticket, one old suffix with a zero and one ticket outside the 13 configured groups.
+ for(const id of [12889,1,98112])sql.prepare('INSERT INTO cancelled_tickets(id,created) VALUES(?,?)').run(id,clock);
+ const afterRetirement=(await getReport()).counts;
+ assert.equal(afterRetirement.totalTickets,beforeRetirement.totalTickets-1);
+ assert.equal(afterRetirement.retired,beforeRetirement.retired+1);
+ assert.equal(afterRetirement.totalParticipants,Math.floor(afterRetirement.totalTickets/2));
+ sql.exec('ROLLBACK TO stats_retirement; RELEASE stats_retirement');
  globalThis.fetch=async (url,init)=>{
   assert.equal(url,'https://api.resend.com/emails');
   lastCode=JSON.parse(init.body).text.match(/код: (\d{6})/)[1];
@@ -362,6 +373,54 @@ try{
  const chunked = new Request('https://test.invalid/api/messages', { method: 'POST',
   headers: { 'content-type': 'multipart/form-data; boundary=test' }, body: largeBody, duplex: 'half' });
  await assert.rejects(quota.readUploadForm(chunked, 0, 'Лимит файла'), { status: 413 });
+
+ const resetRoute=await import(pathToFileURL(path.join(dir,'reset-registration.mjs')).href);
+ const resetTicket=smtpTicket.value.tickets[0].id, resetUser=smtpTicket.value.id;
+ const reset=(user=resetUser,auth=authHeaders,origin='https://test.invalid')=>resetRoute.POST(new Request('https://test.invalid/api/control/reset-registration',{
+  method:'POST',headers:{...auth,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({ticket:resetTicket,participant:user})}));
+ assert.equal((await reset(resetUser,{})).status,401);
+ assert.equal((await reset(resetUser,authHeaders,'https://elsewhere.test')).status,403);
+ assert.equal((await reset('wrong-owner')).status,409);
+ sql.prepare('INSERT OR REPLACE INTO overlay_state(id,ticket,visible,updated) VALUES(1,?,1,?)').run(resetTicket,clock);
+ assert.equal((await reset()).status,409);
+ sql.exec('DELETE FROM overlay_state');
+ const winnerConfig=JSON.stringify({winners:[{ticket:resetTicket}]});
+ sql.prepare('INSERT OR REPLACE INTO event_control(id,draft,published,updated) VALUES(1,?,?,?)').run('{}',winnerConfig,clock);
+ assert.equal((await reset()).status,409);
+ sql.exec('DELETE FROM event_control');
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM cancelled_tickets WHERE id=?').get(resetTicket).n,0);
+ sql.prepare("UPDATE ticket_mail SET state='sending',attempted=? WHERE ticket=?").run(clock,resetTicket);
+ assert.equal((await reset()).status,409);
+ sql.prepare("UPDATE ticket_mail SET state='sent' WHERE ticket=?").run(resetTicket);
+ clock+=61000;
+ assert.equal((await call('code',{email:smtpEmail})).status,200);
+ const preResetOtp=smtpMessages.at(-1).text.match(/код: (\d{6})/)[1];
+
+ const resetBonus=11000+112;
+ sql.prepare("INSERT INTO tickets(id,user,kind,created) VALUES(?,?,'activity',?)").run(resetBonus,resetUser,clock);
+ sql.prepare("INSERT INTO game_completions(user,game,question) VALUES(?,'yak','test')").run(resetUser);
+ assert.deepEqual(await (await reset()).json(),{ok:true,removedTickets:2});
+ assert.equal((await reset()).status,409);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM tickets WHERE user=?').get(resetUser).n,0);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM ticket_mail WHERE ticket=?').get(resetTicket).n,0);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM game_completions WHERE user=?').get(resetUser).n,0);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM cancelled_tickets WHERE id IN (?,?)').get(resetTicket,resetBonus).n,2);
+ assert.equal((await GET(new Request('https://test.invalid/api/participant',{headers:{Cookie:smtpSession}}))).status,401);
+ assert.equal((await call('verify',{email:smtpEmail,code:preResetOtp})).status,400);
+ assert.throws(()=>sql.prepare('INSERT INTO overlay_state(id,ticket,visible,updated) VALUES(1,?,1,?)').run(resetTicket,clock),/ticket_cancelled/);
+ clock+=61000;
+ assert.equal((await call('code',{email:smtpEmail})).status,200);
+ const newOtp=smtpMessages.at(-1).text.match(/код: (\d{6})/)[1];
+ const resetLogin=await call('verify',{email:smtpEmail,code:newOtp});
+ assert.equal(resetLogin.status,200);
+ assert.equal(resetLogin.value.tickets.length,0);
+ assert.equal(resetLogin.value.first,'');
+ const reissued=await call('profile',{first:'Новый',last:'Участник',agglomeration:'Юг',consent:true},resetLogin.cookie.split(';')[0]);
+ assert.equal(reissued.status,200);
+ assert.equal(reissued.value.tickets.length,1);
+ assert.ok(![resetTicket,resetBonus].includes(reissued.value.tickets[0].id));
+ assert.equal((await reset()).status,409);
+ console.log('PASS: authorized registration reset, old ticket retirement, winner safeguards, fresh OTP and re-registration.');
 
  console.log('PASS: legacy media accounting, concurrent uploads, storage and account quotas, editor reserve and bounded multipart.');
  console.log('PASS: SMTP readiness, legacy OTP, accepted and rejected codes, SVG ticket and postcard.');

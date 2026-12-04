@@ -95,9 +95,6 @@
 .letter-2{--letter-x:-240%;--letter-y:115%;--letter-r:13deg}
 .mail-door{backface-visibility:visible;transform-style:preserve-3d;border-bottom-width:4px}
 .mail-door:after{content:'';position:absolute;inset:3px;border-radius:inherit;box-shadow:inset 0 0 12px #e1ffff77}
-.game-room>header{position:relative;padding-right:130px!important}
-.game-ball-dock{position:absolute;right:62px;top:34px;width:54px;height:18px;border-radius:50%;border:3px solid #dafaff;box-shadow:inset 0 6px 7px #004f6955,0 4px 0 #5e9ba9;background:#85c6d3}
-.game-ball-dock:after{content:'';position:absolute;inset:1px;border-radius:50%;border:1px solid #efffff}
 .ny-site .studio-cards{display:grid;grid-template-columns:1fr;gap:72px}
 .ny-site .studio-card{display:grid;grid-template-columns:58% 42%;align-items:stretch;border-radius:28px;overflow:hidden;background:linear-gradient(125deg,#f8feff,#e0f4f8);box-shadow:0 6px 0 #bfdfe6,0 22px 45px #004c6010}
 .ny-site .studio-card-picture{aspect-ratio:16/9}
@@ -120,8 +117,6 @@
  .ny-site .studio-cards{gap:64px;margin-left:5px;margin-right:5px}
  .ny-site .studio-card-copy{padding:26px 26px 32px}
  .ny-site .studio-card-copy h3{font-size:30px}
- .game-room>header{padding-right:115px!important}
- .game-ball-dock{right:51px;top:30px;width:44px;height:16px}
  .cinema-image:before{content:'';position:absolute;z-index:2;inset:-2px 0 auto;height:25%;background:linear-gradient(#12b3d2,transparent);pointer-events:none}
 }
 @media(prefers-reduced-motion:reduce){.drum-model{transition:none}.ny-site .world-track{display:none}}

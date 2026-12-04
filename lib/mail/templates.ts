@@ -46,7 +46,7 @@ export function codeMail(to: string, code: string) {
 
 export function ticketMail(to: string, first: string, number: string) {
   const details = 'Ваш билет уже в розыгрыше! Ждём вас на эфире 23 декабря в 12:00 МСК.';
-  const note = 'Билет во вложении. Просто включите эфир: печатать билет, отмечать или вводить цифры не нужно.';
+  const note = 'Билет во вложении.';
   return {
     to,
     subject: `Ваш билет ${number} — НОВОГОДНИЙ ТЕЛЕЦЕНТР`,

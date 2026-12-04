@@ -51,27 +51,46 @@ const messagesRoute=await import(pathToFileURL(path.join(dir, 'messages.mjs')).h
 const {POST,GET}=await import(pathToFileURL(path.join(dir, 'route.mjs')).href);let session='',lastCode='',clock=Date.now();const actualNow=Date.now,actualFetch=globalThis.fetch;Date.now=()=>clock;globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');const code=JSON.parse(init.body).text.match(/код: (\d{6})/);if(code)lastCode=code[1];return new Response('{}',{status:200})};
 async function call(action,data={},cookie=session,origin='https://test.invalid'){const r=await POST(new Request('https://test.invalid/api/participant',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Cookie:cookie,'cf-connecting-ip':'test'},body:JSON.stringify({action,...data})}));return{status:r.status,value:await r.json(),cookie:r.headers.get('set-cookie')}}
 try{
- assert.equal((await call('code',{email:'person@personal.test'})).status,403,'Closed registration is explicit');
+ assert.equal((await call('code',{personalDataConsent:true,email:'person@personal.test'})).status,403,'Closed registration is explicit');
  sql.exec('INSERT INTO lottery_settings VALUES(1,1,13,0)');
- assert.equal((await call('code',{email:'person@personal.test'})).status,503,'Mail and an OTP secret are required');
+ assert.equal((await call('code',{personalDataConsent:true,email:'person@personal.test'})).status,503,'Mail and an OTP secret are required');
  Object.assign(bindings,{RESEND_API_KEY:'test-only-transport',MAIL_FROM:'test@company.test'});
- assert.equal((await call('code',{email:'not-an-email'})).status,400,'Malformed addresses are rejected');
- assert.equal((await call('code',{email:'person@personal.test'},'','https://evil.invalid')).status,403,'CSRF origin');
- assert.equal((await call('code',{email:'person@personal.test'})).status,200,'Personal addresses are accepted without a domain list');
- assert.equal((await call('code',{email:'person@personal.test'})).status,429,'Resend throttle');
+ for(const consent of [undefined,false,'true']) {
+  assert.equal((await call('code',{email:'person@personal.test',personalDataConsent:consent})).status,400);
+  assert.equal(lastCode,'','A request without explicit consent must not send a code');
+ }
+ assert.equal((await call('code',{personalDataConsent:true,email:'not-an-email'})).status,400,'Malformed addresses are rejected');
+ assert.equal((await call('code',{personalDataConsent:true,email:'person@personal.test'},'','https://evil.invalid')).status,403,'CSRF origin');
+ assert.equal((await call('code',{personalDataConsent:true,email:'person@personal.test'})).status,200,'Personal addresses are accepted without a domain list');
+ clock+=59000;
+ const pending=await call('code',{personalDataConsent:true,email:'person@personal.test'});
+ assert.equal(pending.status,429,'Resend throttle');
+ assert.equal(pending.value.reason,'code_pending');
+ assert.equal(pending.value.retryAfter,1);
+ clock+=1000;
+ assert.equal((await call('code',{personalDataConsent:true,email:'person@personal.test'})).value.sent,true,'Can resend exactly at the end of the cooldown');
  assert.equal((await call('verify',{email:'person@personal.test',code:'xxxxxx'})).status,400);
- clock+=61000;await call('code',{email:'locked@company.test'});const lockedCode=lastCode;for(let i=0;i<5;i++)await call('verify',{email:'locked@company.test',code:lockedCode==='111111'?'222222':'111111'});assert.equal((await call('verify',{email:'locked@company.test',code:lockedCode})).status,400,'OTP locks after five failures');
- clock+=61000;await call('code',{email:'expired@company.test'});const expiredCode=lastCode;clock+=600001;assert.equal((await call('verify',{email:'expired@company.test',code:expiredCode})).status,400,'Expired code cannot sign in');
- await call('code',{email:'person@personal.test'});
+ clock+=61000;await call('code',{personalDataConsent:true,email:'locked@company.test'});const lockedCode=lastCode;for(let i=0;i<5;i++)await call('verify',{email:'locked@company.test',code:lockedCode==='111111'?'222222':'111111'});assert.equal((await call('verify',{email:'locked@company.test',code:lockedCode})).status,400,'OTP locks after five failures');
+ clock+=61000;await call('code',{personalDataConsent:true,email:'expired@company.test'});const expiredCode=lastCode;clock+=600001;assert.equal((await call('verify',{email:'expired@company.test',code:expiredCode})).status,400,'Expired code cannot sign in');
+ await call('code',{personalDataConsent:true,email:'person@personal.test'});
  const verified=await call('verify',{email:'person@personal.test',code:lastCode});assert.equal(verified.status,200);session=verified.cookie.split(';')[0];assert.match(verified.cookie,/HttpOnly; Secure; SameSite=Lax/);
  assert.equal((await call('verify',{email:'person@personal.test',code:lastCode})).status,400,'OTP single-use');
- const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(p.status,200);assert.equal(p.value.tickets.length,1);assert.match(p.value.number,/^1-[1-9]{3}$/);assert.notEqual(p.value.number,'1-111');
+ const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Москва',consent:true});assert.equal(p.status,200);assert.equal(p.value.agglomeration,'Москва');assert.equal(p.value.tickets.length,1);assert.match(p.value.number,/^1-[1-9]{3}$/);assert.notEqual(p.value.number,'1-111');
+ assert.equal((await call('logout')).status,200);
+ const loginEmail='person@personal.test';
+ assert.equal((await call('code',{personalDataConsent:true,email:loginEmail},'')).value.sent,true);
+ const requestedCode=lastCode;
+ assert.equal((await call('code',{personalDataConsent:true,email:loginEmail},'')).value.reason,'code_pending');
+ const relogin=await call('verify',{email:loginEmail,code:requestedCode},'');
+ assert.equal(relogin.status,200,'The first email still works after a throttled repeat request');
+ assert.deepEqual(relogin.value.tickets,p.value.tickets);
+ session=relogin.cookie.split(';')[0];
  const download=await GET(new Request('https://test.invalid/api/participant?ticket='+p.value.tickets[0].id,{headers:{Cookie:session}}));
  assert.equal(download.status,200);
  const downloadedSvg=await download.text();
  assert.ok(downloadedSvg.includes(brandWordmark),'Standalone ticket embeds the Cyrillic brand vector');
  assert.ok(downloadedSvg.includes('>'+p.value.number+'</text>'),'The printed ticket displays the assigned number');
- const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.deepEqual(again.value.tickets,p.value.tickets,'Retry returns the same registration ticket');
+ const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Москва',consent:true});assert.deepEqual(again.value.tickets,p.value.tickets,'Retry returns the same registration ticket');
  assert.equal((await call('reward')).status,400,'No unearned ticket');
  async function play(body,cookie=session){
   const response=await games.POST(new Request('https://test.invalid/api/games',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:cookie},body:JSON.stringify(body)}));
@@ -275,7 +294,7 @@ try{
   return new Response('{}');
  };
  const legacyEmail='legacy-mail@company.test';
- assert.equal((await call('code',{email:legacyEmail})).status,200);
+ assert.equal((await call('code',{personalDataConsent:true,email:legacyEmail})).status,200);
  const legacyCode=lastCode;
  bindings.SMTP_USER='test-smtp-user';
  assert.equal(await adminReady(),false,'Incomplete SMTP credentials must not select Resend');
@@ -308,9 +327,9 @@ try{
   return rejectSmtp?{accepted:[],rejected:[message.to]}:{accepted:[message.to],rejected:[]};
  };
  const smtpEmail='smtp@another.test';
- assert.equal((await call('code',{email:smtpEmail})).status,503,'SMTP rejection does not report successful sending');
+ assert.equal((await call('code',{personalDataConsent:true,email:smtpEmail})).status,503,'SMTP rejection does not report successful sending');
  rejectSmtp=false;
- assert.equal((await call('code',{email:smtpEmail})).status,200,'Failed SMTP sends release the code for retry');
+ assert.equal((await call('code',{personalDataConsent:true,email:smtpEmail})).status,200,'Failed SMTP sends release the code for retry');
  const {text:otpText,html:otpHtml}=smtpMessages.at(-1);
  const otpCode=otpText.match(/код: (\d{6})/)[1];
  assert.match(otpHtml,/<h1[^>]*>Ваш код входа<\/h1>/);
@@ -318,7 +337,8 @@ try{
  const smtpProfile=await call('verify',{email:smtpEmail,code:otpCode});
  assert.equal(smtpProfile.status,200);
  const smtpSession=smtpProfile.cookie.split(';')[0];
- const smtpTicket=await call('profile',{first:'Тест',last:'Почта',agglomeration:'Юг',consent:true},smtpSession);
+ const smtpTicket=await call('profile',{first:'Тест',last:'Почта',agglomeration:'Центр компетенций',consent:true},smtpSession);
+ assert.equal(smtpTicket.value.agglomeration,'Центр компетенций');
  assert.equal(smtpTicket.value.tickets.length,1);
  const ticketMessage=smtpMessages.at(-1);
  assert.match(ticketMessage.messageId,/^<ticket-\d+-\d+@invitrotv\.ru>$/);
@@ -393,7 +413,7 @@ try{
  assert.equal((await reset()).status,409);
  sql.prepare("UPDATE ticket_mail SET state='sent' WHERE ticket=?").run(resetTicket);
  clock+=61000;
- assert.equal((await call('code',{email:smtpEmail})).status,200);
+ assert.equal((await call('code',{personalDataConsent:true,email:smtpEmail})).status,200);
  const preResetOtp=smtpMessages.at(-1).text.match(/код: (\d{6})/)[1];
 
  const resetBonus=11000+112;
@@ -409,7 +429,7 @@ try{
  assert.equal((await call('verify',{email:smtpEmail,code:preResetOtp})).status,400);
  assert.throws(()=>sql.prepare('INSERT INTO overlay_state(id,ticket,visible,updated) VALUES(1,?,1,?)').run(resetTicket,clock),/ticket_cancelled/);
  clock+=61000;
- assert.equal((await call('code',{email:smtpEmail})).status,200);
+ assert.equal((await call('code',{personalDataConsent:true,email:smtpEmail})).status,200);
  const newOtp=smtpMessages.at(-1).text.match(/код: (\d{6})/)[1];
  const resetLogin=await call('verify',{email:smtpEmail,code:newOtp});
  assert.equal(resetLogin.status,200);

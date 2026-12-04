@@ -76,7 +76,7 @@ export const MELODIES=[
     "audio": "/games-v2/piano/08/7.mp3",
     "distractors": [
       "Новый год — Руки Вверх!",
-      "Новогодняя песня — Верка Сердючка"
+      "«Зимний сон» — Алсу"
     ],
     "ready": true
   },

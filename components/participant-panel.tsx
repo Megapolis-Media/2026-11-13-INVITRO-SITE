@@ -56,7 +56,7 @@ export default function ParticipantPanel({profile,onChange,onWalk}:{profile:Part
   </>}
   {error&&<p role="alert" className="form-error">{error}</p>}
   <button data-ui-action="accent" className="button primary" disabled={busy}>{busy?'Подождите…':step==='email'?'Получить код на почту':'Подтвердить почту'}</button>
-  {step==='email'?<small>Нажимая «Получить код на почту», вы соглашаетесь с пользовательским соглашением.</small>:<>
+  {step==='email'?<small>Продолжая вход, я соглашаюсь с Правилами пользования сайтом и обработки персональных данных, и Условиями акции.</small>:<>
    <button data-ui-action="secondary" type="button" disabled={busy||remaining>0} onClick={()=>void task(requestCode)}>{remaining>0?`Новый код через ${remaining} сек.`:'Отправить новый код'}</button>
    <button data-ui-action="secondary" type="button" disabled={busy} onClick={changeEmail}>Изменить почту</button>
   </>}

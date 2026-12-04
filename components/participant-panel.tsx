@@ -8,6 +8,7 @@ export default function ParticipantPanel({profile,onChange,onWalk}:{profile:Part
  const [step,setStep]=useState('email'),[email,setEmail]=useState(''),[code,setCode]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[arrival,setArrival]=useState(false),[edit,setEdit]=useState(false),[message,setMessage]=useState('');
  async function task(fn:()=>Promise<void>){setError('');setMessage('');setBusy(true);try{await fn()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  const [retryAt,setRetryAt]=useState(0),[remaining,setRemaining]=useState(0);
+ const [personalDataConsent,setPersonalDataConsent]=useState(false);
  useEffect(()=>{
   if(!retryAt) return;
   const timer = window.setInterval(()=>{
@@ -18,7 +19,7 @@ export default function ParticipantPanel({profile,onChange,onWalk}:{profile:Part
   return ()=>window.clearInterval(timer);
  },[retryAt]);
  async function requestCode() {
-  const result = await api('code',{email});
+  const result = await api('code',{email,personalDataConsent});
   const seconds = result.retryAfter ?? 60;
   setRemaining(seconds);
   setRetryAt(Date.now() + seconds * 1000);
@@ -27,6 +28,7 @@ export default function ParticipantPanel({profile,onChange,onWalk}:{profile:Part
   setMessage(result.sent ? 'Код отправлен на '+email.trim()+'.' : 'Код для этого адреса уже запрошен. Введите его, когда придёт письмо.');
  }
  function changeEmail() {
+  setPersonalDataConsent(false);
   setStep('email');
   setCode('');
   setError('');
@@ -55,8 +57,12 @@ export default function ParticipantPanel({profile,onChange,onWalk}:{profile:Part
    <small>Код действует 10 минут. Проверьте также папку «Спам».</small>
   </>}
   {error&&<p role="alert" className="form-error">{error}</p>}
+  {step==='email'&&<label className="check-line">
+   <input type="checkbox" required checked={personalDataConsent} disabled={busy} onChange={e=>setPersonalDataConsent(e.target.checked)}/>
+   <span>Я даю согласие на обработку персональных данных</span>
+  </label>}
   <button data-ui-action="accent" className="button primary" disabled={busy}>{busy?'Подождите…':step==='email'?'Получить код на почту':'Подтвердить почту'}</button>
-  {step==='email'?<small>Продолжая вход, я соглашаюсь с Правилами пользования сайтом и обработки персональных данных, и Условиями акции.</small>:<>
+  {step==='email'?<small>Продолжая вход, я соглашаюсь с Правилами пользования сайтом и Условиями акции.</small>:<>
    <button data-ui-action="secondary" type="button" disabled={busy||remaining>0} onClick={()=>void task(requestCode)}>{remaining>0?`Новый код через ${remaining} сек.`:'Отправить новый код'}</button>
    <button data-ui-action="secondary" type="button" disabled={busy} onClick={changeEmail}>Изменить почту</button>
   </>}

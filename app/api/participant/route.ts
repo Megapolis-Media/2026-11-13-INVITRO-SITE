@@ -23,6 +23,7 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
  }
  const b=await req.json() as Record<string,any>,action=b.action;
  if(action==='code'){
+  if(b.personalDataConsent!==true)throw fail('Подтвердите согласие на обработку персональных данных.');
   const email=String(b.email||'').trim().toLowerCase();if(!emailPattern.test(email)||email.length>254)throw fail('Проверьте адрес электронной почты.');
   if(!(await lotteryConfig()).open&&!await d.prepare("SELECT 1 FROM participants p JOIN tickets t ON t.user=p.id WHERE p.email=? AND t.kind='registration'").bind(email).first())throw fail('Регистрация ещё не открыта. Следите за анонсом.',403);
   const secret=mailCodeSecret(cfg);

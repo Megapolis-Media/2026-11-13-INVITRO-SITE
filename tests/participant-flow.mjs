@@ -71,7 +71,7 @@ try{
  await call('code',{email:'person@personal.test'});
  const verified=await call('verify',{email:'person@personal.test',code:lastCode});assert.equal(verified.status,200);session=verified.cookie.split(';')[0];assert.match(verified.cookie,/HttpOnly; Secure; SameSite=Lax/);
  assert.equal((await call('verify',{email:'person@personal.test',code:lastCode})).status,400,'OTP single-use');
- const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.equal(p.status,200);assert.equal(p.value.tickets.length,1);assert.match(p.value.number,/^1-[1-9]{3}$/);assert.notEqual(p.value.number,'1-111');
+ const p=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Москва',consent:true});assert.equal(p.status,200);assert.equal(p.value.agglomeration,'Москва');assert.equal(p.value.tickets.length,1);assert.match(p.value.number,/^1-[1-9]{3}$/);assert.notEqual(p.value.number,'1-111');
  assert.equal((await call('logout')).status,200);
  const loginEmail='person@personal.test';
  assert.equal((await call('code',{email:loginEmail},'')).value.sent,true);
@@ -86,7 +86,7 @@ try{
  const downloadedSvg=await download.text();
  assert.ok(downloadedSvg.includes(brandWordmark),'Standalone ticket embeds the Cyrillic brand vector');
  assert.ok(downloadedSvg.includes('>'+p.value.number+'</text>'),'The printed ticket displays the assigned number');
- const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Юг',consent:true});assert.deepEqual(again.value.tickets,p.value.tickets,'Retry returns the same registration ticket');
+ const again=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Москва',consent:true});assert.deepEqual(again.value.tickets,p.value.tickets,'Retry returns the same registration ticket');
  assert.equal((await call('reward')).status,400,'No unearned ticket');
  async function play(body,cookie=session){
   const response=await games.POST(new Request('https://test.invalid/api/games',{method:'POST',headers:{Origin:'https://test.invalid',Cookie:cookie},body:JSON.stringify(body)}));
@@ -333,7 +333,8 @@ try{
  const smtpProfile=await call('verify',{email:smtpEmail,code:otpCode});
  assert.equal(smtpProfile.status,200);
  const smtpSession=smtpProfile.cookie.split(';')[0];
- const smtpTicket=await call('profile',{first:'Тест',last:'Почта',agglomeration:'Юг',consent:true},smtpSession);
+ const smtpTicket=await call('profile',{first:'Тест',last:'Почта',agglomeration:'Центр компетенций',consent:true},smtpSession);
+ assert.equal(smtpTicket.value.agglomeration,'Центр компетенций');
  assert.equal(smtpTicket.value.tickets.length,1);
  const ticketMessage=smtpMessages.at(-1);
  assert.match(ticketMessage.messageId,/^<ticket-\d+-\d+@invitrotv\.ru>$/);

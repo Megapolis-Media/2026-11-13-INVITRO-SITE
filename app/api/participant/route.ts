@@ -9,6 +9,7 @@ export const dynamic='force-dynamic';
 const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const cookie=(t:string,max=2592000)=>`invitro_session=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${max}`;
 const ok=(v:unknown,h:Record<string,string>={})=>Response.json(v,{headers:{'Cache-Control':'no-store',...h}});
+const codeResendSeconds = 60;
 export async function GET(req:Request){try{const user=await identity(req),params=new URL(req.url).searchParams,id=params.get('media');if(params.has('ticket')){const t=await db().prepare('SELECT id,kind FROM tickets WHERE id=? AND user=?').bind(Number(params.get('ticket')),user).first<{id:number,kind:string}>();if(!t)throw fail('Билет не найден.',404);const a=await account(user);return new Response(ticketSVG(t.id,a.name,t.kind==='activity',false),{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Content-Disposition':`attachment; filename=INVITRO-ticket-${t.id}.svg`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}if(!id)return ok(await accountWithReward(user));const m=await db().prepare('SELECT key,type FROM media WHERE id=? AND user=?').bind(id,user).first<{key:string,type:string}>();if(!m)throw fail('Файл не найден.',404);const o=await settings().MEDIA.get(m.key);if(!o)throw fail('Файл недоступен.',404);return new Response(o.body,{headers:{'Content-Type':m.type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}catch(e){return responseError(e)}}
 export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=settings(),now=Date.now();
  if(req.headers.get('content-type')?.includes('multipart/form-data')){
@@ -28,14 +29,20 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
   if(!secret||!mailConfigured(cfg))throw fail('Отправка кодов на почту временно недоступна.',503);
   const ip=await hash(req.headers.get('cf-connecting-ip')||'unknown');const recent=await d.prepare('SELECT COUNT(*) AS n FROM codes WHERE ip=? AND created>?').bind(ip,now-3600000).first<{n:number}>();if((recent?.n||0)>=200)throw fail('Слишком много запросов с этой сети. Попробуйте позже.',429);
   const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0'),digest=await hash(email+code+secret);
-  const row=await d.prepare('INSERT INTO codes(email,hash,expires,created,attempts,ip) VALUES(?,?,?,?,0,?) ON CONFLICT(email) DO UPDATE SET hash=excluded.hash,expires=excluded.expires,created=excluded.created,attempts=0,ip=excluded.ip WHERE codes.created<? RETURNING email').bind(email,digest,now+600000,now,ip,now-60000).first();if(!row)throw fail('Повторный код можно запросить через минуту.',429);
+  const row=await d.prepare('INSERT INTO codes(email,hash,expires,created,attempts,ip) VALUES(?,?,?,?,0,?) ON CONFLICT(email) DO UPDATE SET hash=excluded.hash,expires=excluded.expires,created=excluded.created,attempts=0,ip=excluded.ip WHERE codes.created<=? RETURNING email').bind(email,digest,now+600000,now,ip,now-codeResendSeconds*1000).first();
+  if (!row) {
+   const current = await d.prepare('SELECT created FROM codes WHERE email=?').bind(email).first<{created:number}>();
+   const retryAfter = current ? Math.max(0, Math.ceil((current.created + codeResendSeconds * 1000 - Date.now()) / 1000)) : 0;
+   return Response.json({reason:'code_pending', error:'Код уже запрошен. Введите код из письма или запросите новый позже.', retryAfter},
+    {status:429, headers:{'Cache-Control':'no-store','Retry-After':String(retryAfter)}});
+  }
   try {
    await sendMail(cfg,codeMail(email,code));
   } catch {
    await d.prepare('DELETE FROM codes WHERE email=? AND hash=?').bind(email,digest).run();
    throw fail('Не удалось отправить письмо. Попробуйте позже.',503);
   }
-  return ok({sent:true});
+  return ok({sent:true, retryAfter:Math.max(0, codeResendSeconds - Math.floor((Date.now() - now) / 1000))});
  }
  if(action==='verify'){
   const email=String(b.email||'').trim().toLowerCase(),code=String(b.code||''),secret=mailCodeSecret(cfg);

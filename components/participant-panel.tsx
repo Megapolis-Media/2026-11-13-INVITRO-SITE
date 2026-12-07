@@ -59,7 +59,12 @@ export default function ParticipantPanel({profile,onChange,onWalk}:{profile:Part
   {error&&<p role="alert" className="form-error">{error}</p>}
   {step==='email'&&<label className="check-line">
    <input type="checkbox" required checked={personalDataConsent} disabled={busy} onChange={e=>setPersonalDataConsent(e.target.checked)}/>
-   <span>Я даю согласие на обработку персональных данных</span>
+   <span>Я даю <a
+    href="https://www.dropbox.com/scl/fi/uslbbgn7c04cye0r1xtoc/.docx?rlkey=vd2z3vndv2gbwyvcvvsoizbxz&dl=0"
+    target="_blank"
+    rel="noopener noreferrer"
+    style={{textDecoration:'underline',textUnderlineOffset:'0.15em'}}
+   >согласие на обработку персональных данных</a></span>
   </label>}
   <button data-ui-action="accent" className="button primary" disabled={busy || (step === 'email' && !personalDataConsent)}>{busy?'Подождите…':step==='email'?'Получить код на почту':'Подтвердить почту'}</button>
   {step==='email'?<small>Продолжая вход, я соглашаюсь с Правилами пользования сайтом и Условиями акции.</small>:<>

@@ -16,7 +16,7 @@ const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKi
 // The real application modules run together; only platform bindings and bundled assets are local fixtures.
 const entries = {
  'lib/participant/media':'participant-media','lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
- 'lib/mail/transport':'transport','lib/mail/templates':'templates','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
+ 'lib/mail/transport':'transport','lib/mail/templates':'templates','lib/mail/postcard':'postcard','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
  'app/api/control/reset-registration/route':'reset-registration','app/api/control/export/route':'registry','app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
@@ -30,6 +30,7 @@ for(const [source,target] of Object.entries(entries)){
   if(id==='cloudflare:workers')return "from './env.mjs'";
   if(id==='virtual:invitro-typography')return "from './font.mjs'";
   if(id.endsWith('brand-invitro-ru.svg?inline'))return "from './brand-wordmark.mjs'";
+  if(id.startsWith('../assets/postcards/'))return "from './"+path.basename(id,'?inline')+".mjs'";
   if(id.endsWith('?inline'))return "from './image.mjs'";
   const local=id.startsWith('@/')?id.slice(2):path.posix.join(path.posix.dirname(source),id);
   return entries[local]?"from './"+entries[local]+".mjs'":match;
@@ -44,6 +45,10 @@ await fs.writeFile(path.join(dir,'smtp.mjs'), `export default {createTransport(o
 const brandWordmark='data:image/svg+xml;base64,'+(await fs.readFile('lib/assets/brand-invitro-ru.svg')).toString('base64');
 await fs.writeFile(path.join(dir,'brand-wordmark.mjs'),`export default ${JSON.stringify(brandWordmark)};`);
 await fs.writeFile(path.join(dir,'image.mjs'),"export default 'data:image/jpeg;base64,';");
+for(const name of await fs.readdir('lib/assets/postcards')){
+ const jpeg=await fs.readFile('lib/assets/postcards/'+name,'base64');
+ await fs.writeFile(path.join(dir,name+'.mjs'),`export default 'data:image/jpeg;base64,${jpeg}';`);
+}
 const games=await import(pathToFileURL(path.join(dir, 'games.mjs')).href);
 const {hasCompletedBothGames}=await import(pathToFileURL(path.join(dir, 'game-types.mjs')).href);
 const {playable}=await import(pathToFileURL(path.join(dir, 'bank.mjs')).href);
@@ -206,6 +211,11 @@ try{
  assert.equal(sentMail.length,1);
  assert.ok(sentMail[0].html.includes('&lt;script&gt;'));
  assert.ok(!sentMail[0].html.includes('<script>'));
+ const [inlineCard]=sentMail[0].attachments;
+ assert.equal(inlineCard.content_id,'postcard-'+cardId+'@invitrotv.ru');
+ assert.ok(sentMail[0].html.includes('src="cid:'+inlineCard.content_id+'"'));
+ assert.equal(inlineCard.content_type,'image/jpeg');
+ assert.equal(inlineCard.content,await fs.readFile('lib/assets/postcards/snow-mail.jpg','base64'));
  assert.equal((await broadcast({...postcard,id:cardId})).status,200);
  assert.equal(sentMail.length,1);
  assert.equal((await broadcast({},session,'different-ip')).status,429,'Changing IP cannot reset the signed-in quota');
@@ -354,6 +364,12 @@ try{
  const smtpCard=await broadcast({kind:'postcard',template:'warm-radio',email:'colleague@company.test'},smtpSession,'smtp-test');
  assert.equal(smtpCard.value.delivery,'sent');
  assert.match(smtpMessages.at(-1).html,/УТРЕННЯЯ ПОЧТА/);
+ const smtpPostcard=smtpMessages.at(-1);
+ const [art]=smtpPostcard.attachments;
+ assert.equal(art.contentType,'image/jpeg');
+ assert.equal(art.encoding,'base64');
+ assert.ok(smtpPostcard.html.includes('src="cid:'+art.cid+'"'));
+ assert.equal(art.content,await fs.readFile('lib/assets/postcards/warm-radio.jpg','base64'));
  const quota = await import(pathToFileURL(path.join(dir, 'participant-media.mjs')).href);
  const sample = new File([new Uint8Array([1, 2, 3])], 'test.mp3', { type: 'audio/mpeg' });
  const reserve = sql.prepare('INSERT INTO media_upload_usage (object_key, bytes, owner) VALUES (?, ?, ?)');

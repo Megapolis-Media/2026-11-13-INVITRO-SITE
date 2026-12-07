@@ -16,10 +16,11 @@ const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKi
 // The real application modules run together; only platform bindings and bundled assets are local fixtures.
 const entries = {
  'lib/participant/media':'participant-media','lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
- 'lib/mail/transport':'transport','lib/mail/templates':'templates','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
+ 'lib/mail/transport':'transport','lib/mail/templates':'templates','lib/mail/postcard':'postcard','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
  'app/api/control/reset-registration/route':'reset-registration','app/api/control/export/route':'registry','app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
+ 'lib/broadcast/inbox':'inbox','app/api/studio/inbox':'studio-inbox',
  'lib/broadcast/server':'broadcast-server','app/api/messages/route':'messages','app/api/studio/route':'studio',
  'lib/ticket-standalone':'ticket','lib/ticket-art':'art'
 };
@@ -30,6 +31,7 @@ for(const [source,target] of Object.entries(entries)){
   if(id==='cloudflare:workers')return "from './env.mjs'";
   if(id==='virtual:invitro-typography')return "from './font.mjs'";
   if(id.endsWith('brand-invitro-ru.svg?inline'))return "from './brand-wordmark.mjs'";
+  if(id.startsWith('../assets/postcards/'))return "from './"+path.basename(id,'?inline')+".mjs'";
   if(id.endsWith('?inline'))return "from './image.mjs'";
   const local=id.startsWith('@/')?id.slice(2):path.posix.join(path.posix.dirname(source),id);
   return entries[local]?"from './"+entries[local]+".mjs'":match;
@@ -44,6 +46,10 @@ await fs.writeFile(path.join(dir,'smtp.mjs'), `export default {createTransport(o
 const brandWordmark='data:image/svg+xml;base64,'+(await fs.readFile('lib/assets/brand-invitro-ru.svg')).toString('base64');
 await fs.writeFile(path.join(dir,'brand-wordmark.mjs'),`export default ${JSON.stringify(brandWordmark)};`);
 await fs.writeFile(path.join(dir,'image.mjs'),"export default 'data:image/jpeg;base64,';");
+for(const name of await fs.readdir('lib/assets/postcards')){
+ const jpeg=await fs.readFile('lib/assets/postcards/'+name,'base64');
+ await fs.writeFile(path.join(dir,name+'.mjs'),`export default 'data:image/jpeg;base64,${jpeg}';`);
+}
 const games=await import(pathToFileURL(path.join(dir, 'games.mjs')).href);
 const {hasCompletedBothGames}=await import(pathToFileURL(path.join(dir, 'game-types.mjs')).href);
 const {playable}=await import(pathToFileURL(path.join(dir, 'bank.mjs')).href);
@@ -206,6 +212,11 @@ try{
  assert.equal(sentMail.length,1);
  assert.ok(sentMail[0].html.includes('&lt;script&gt;'));
  assert.ok(!sentMail[0].html.includes('<script>'));
+ const [inlineCard]=sentMail[0].attachments;
+ assert.equal(inlineCard.content_id,'postcard-'+cardId+'@invitrotv.ru');
+ assert.ok(sentMail[0].html.includes('src="cid:'+inlineCard.content_id+'"'));
+ assert.equal(inlineCard.content_type,'image/jpeg');
+ assert.equal(inlineCard.content,await fs.readFile('lib/assets/postcards/snow-mail.jpg','base64'));
  assert.equal((await broadcast({...postcard,id:cardId})).status,200);
  assert.equal(sentMail.length,1);
  assert.equal((await broadcast({},session,'different-ip')).status,429,'Changing IP cannot reset the signed-in quota');
@@ -225,6 +236,40 @@ try{
  assert.equal(studioData.posts.find(p=>p.id===cardId).body,null);
  assert.equal(studioData.posts.find(p=>p.id===greetingId).agglomeration,'Беларусь');
  assert.ok(studioData.posts.every(p=>!('ip' in p)));
+ const queue=async query=>{
+  const response=await studioRoute.GET(new Request('https://test.invalid/api/studio?section='+query,{headers:{Authorization:'Bearer test-editor'}}));
+  const data=await response.json();
+  assert.equal(response.status,200,JSON.stringify(data.error));
+  return data;
+ };
+ assert.equal((await studioRoute.GET(new Request('https://test.invalid/api/studio?section=orders'))).status,403);
+ const greetings=await queue('greetings');
+ assert.deepEqual(greetings.counts,{greetings:5,orders:5,postcards:3,messages:5,files:3});
+ assert.ok(greetings.rows.some(row=>row.id===greetingId && row.details.includes('Беларусь')));
+ assert.ok(greetings.rows.every(row=>row.id!==orderId && row.id!==cardId));
+ assert.equal((await queue('greetings&filter=media')).total,3);
+ assert.equal((await queue('greetings&filter=text')).total,2);
+ assert.equal((await queue('files&filter=audio')).rows[0].media,rec.media_id);
+ assert.equal((await queue('messages&filter=support')).total,5);
+ assert.ok((await queue('orders&filter=dedication')).rows.every(row=>row.track===order.track && row.body===order.body));
+ const cards=await queue('postcards');
+ assert.ok(cards.rows.every(row=>!('body' in row) && !('template' in row) && !('ip' in row)));
+ assert.equal(cards.rows.at(-1).id,cardId);
+ assert.equal((await queue('postcards&sort=oldest')).rows[0].id,cardId);
+ assert.equal((await queue('postcards&filter=queued')).total,2);
+ for(const query of ['orders&filter=queued','constructor','postcards&page=-1']){
+  assert.equal((await studioRoute.GET(new Request('https://test.invalid/api/studio?section='+query,{headers:{Authorization:'Bearer test-editor'}}))).status,400);
+ }
+ sql.exec('SAVEPOINT queue_test');
+ sql.exec(`WITH RECURSIVE series(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM series WHERE i<510)
+  INSERT INTO broadcast_posts(id,kind,sender_name,position,recipient,recipient_email,body,template,track,ip,state,delivery,created)
+  SELECT 'ord-'||i,'greeting','Тест','','Редактор радио','','Заказ песни','','Хит','','saved','editor',1 FROM series`);
+ const firstPage=await queue('orders'),secondPage=await queue('orders&page=1');
+ assert.equal(firstPage.total,515);
+ assert.equal((await queue('orders&page=17')).rows.length,5);
+ assert.equal(new Set([...firstPage.rows,...secondPage.rows].map(row=>row.id)).size,60);
+ assert.equal((await queue('orders&filter=dedication')).total,5);
+ sql.exec('ROLLBACK TO queue_test; RELEASE queue_test');
  const studioMedia=await studioRoute.GET(new Request('https://test.invalid/api/studio?media='+rec.media_id,{headers:{Authorization:'Bearer test-editor'}}));
  assert.equal(studioMedia.status,200);
  assert.equal(studioMedia.headers.get('Content-Type'),'audio/webm');
@@ -232,6 +277,9 @@ try{
  globalThis.fetch=async()=>new Response('{}',{status:200});
  const retry=await studioRoute.POST(new Request('https://test.invalid/api/studio',{method:'POST',headers:{Authorization:'Bearer test-editor',Origin:'https://test.invalid','Content-Type':'application/json'},body:JSON.stringify({id:queued.value.id})}));
  assert.equal((await retry.json()).delivery,'sent');
+ assert.equal((await queue('postcards&filter=queued')).total,1);
+ assert.equal((await queue('postcards&filter=sent')).total,2);
+ console.log('PASS: studio categories, filters, private postcard contents, delivery state, order and pagination.');
  const logout = await call('logout');
  assert.match(logout.cookie, /invitro_session=; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=0/);
  assert.match(logout.cookie, /__Host-invitro-support=; Max-Age=0; Path=\/; Secure; HttpOnly; SameSite=Lax/);
@@ -354,6 +402,12 @@ try{
  const smtpCard=await broadcast({kind:'postcard',template:'warm-radio',email:'colleague@company.test'},smtpSession,'smtp-test');
  assert.equal(smtpCard.value.delivery,'sent');
  assert.match(smtpMessages.at(-1).html,/УТРЕННЯЯ ПОЧТА/);
+ const smtpPostcard=smtpMessages.at(-1);
+ const [art]=smtpPostcard.attachments;
+ assert.equal(art.contentType,'image/jpeg');
+ assert.equal(art.encoding,'base64');
+ assert.ok(smtpPostcard.html.includes('src="cid:'+art.cid+'"'));
+ assert.equal(art.content,await fs.readFile('lib/assets/postcards/warm-radio.jpg','base64'));
  const quota = await import(pathToFileURL(path.join(dir, 'participant-media.mjs')).href);
  const sample = new File([new Uint8Array([1, 2, 3])], 'test.mp3', { type: 'audio/mpeg' });
  const reserve = sql.prepare('INSERT INTO media_upload_usage (object_key, bytes, owner) VALUES (?, ?, ?)');

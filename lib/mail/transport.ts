@@ -14,7 +14,7 @@ type Message = {
   text: string;
   html?: string;
   idempotencyKey?: string;
-  attachments?: { filename: string; content: string; contentType: string }[];
+  attachments?: { filename: string; content: string; contentType: string; cid?: string }[];
 };
 
 function transport(config: MailSettings) {
@@ -87,7 +87,9 @@ export async function sendMail(config: MailSettings, { idempotencyKey, attachmen
     method: 'POST', headers, signal: AbortSignal.timeout(10000),
     body: JSON.stringify({
       ...message, from: selected.from, to: [message.to],
-      attachments: attachments?.map(({ filename, content }) => ({ filename, content })),
+      attachments: attachments?.map(({ filename, content, cid, contentType }) => ({
+        filename, content, ...(cid && { content_id: cid, content_type: contentType }),
+      })),
     }),
   });
   if (!response.ok) throw new Error('Mail was not accepted');

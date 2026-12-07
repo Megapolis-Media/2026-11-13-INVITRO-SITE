@@ -4,6 +4,12 @@ import {api,type Participant} from '@/lib/participant/client';
 import {hasCompletedBothGames} from '@/lib/games/types';
 import {AGGLOMERATIONS} from '@/lib/participant/agglomerations';
 import Ticket3D from './ticket-3d';
+
+function DocumentLink({href,children}:{href:string,children:string}){
+ return <a href={href} target="_blank" rel="noopener noreferrer"
+  style={{textDecoration:'underline',textUnderlineOffset:'0.15em'}}>{children}</a>;
+}
+
 export default function ParticipantPanel({profile,onChange,onWalk}:{profile:Participant|null,onChange:(p:Participant|null)=>void,onWalk:()=>void}){
  const [step,setStep]=useState('email'),[email,setEmail]=useState(''),[code,setCode]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[arrival,setArrival]=useState(false),[edit,setEdit]=useState(false),[message,setMessage]=useState('');
  async function task(fn:()=>Promise<void>){setError('');setMessage('');setBusy(true);try{await fn()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
@@ -59,10 +65,18 @@ export default function ParticipantPanel({profile,onChange,onWalk}:{profile:Part
   {error&&<p role="alert" className="form-error">{error}</p>}
   {step==='email'&&<label className="check-line">
    <input type="checkbox" required checked={personalDataConsent} disabled={busy} onChange={e=>setPersonalDataConsent(e.target.checked)}/>
-   <span>Я даю согласие на обработку персональных данных</span>
+   <span>Я даю <DocumentLink
+    href="https://www.dropbox.com/scl/fi/uslbbgn7c04cye0r1xtoc/.docx?rlkey=vd2z3vndv2gbwyvcvvsoizbxz&dl=0"
+   >согласие на обработку персональных данных</DocumentLink></span>
   </label>}
   <button data-ui-action="accent" className="button primary" disabled={busy || (step === 'email' && !personalDataConsent)}>{busy?'Подождите…':step==='email'?'Получить код на почту':'Подтвердить почту'}</button>
-  {step==='email'?<small>Продолжая вход, я соглашаюсь с Правилами пользования сайтом и Условиями акции.</small>:<>
+  {step==='email'?<small>
+   Продолжая вход, я соглашаюсь с <DocumentLink
+    href="https://www.dropbox.com/scl/fi/m2coy90ukmcao4wffrrzu/_-_.docx?rlkey=718rct2ubngx4d0mjnqhxk9w9&dl=0"
+   >Политикой конфиденциальности</DocumentLink> и <DocumentLink
+    href="https://www.dropbox.com/scl/fi/bwfds6n5qdmh57ln2c2u9/1.docx?rlkey=25bsdy4xe089sxacjeux9txts&dl=0"
+   >Условиями акции</DocumentLink>.
+  </small>:<>
    <button data-ui-action="secondary" type="button" disabled={busy||remaining>0} onClick={()=>void task(requestCode)}>{remaining>0?`Новый код через ${remaining} сек.`:'Отправить новый код'}</button>
    <button data-ui-action="secondary" type="button" disabled={busy} onClick={changeEmail}>Изменить почту</button>
   </>}

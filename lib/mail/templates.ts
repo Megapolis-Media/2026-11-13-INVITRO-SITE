@@ -54,20 +54,3 @@ export function ticketMail(to: string, first: string, number: string) {
     html: participantMailHtml(`${first}, ваш билет`, number, details, note),
   };
 }
-
-type Postcard = {to: string; recipient: string; body: string; sender: string; position: string};
-type Artwork = {title: string; image: string};
-
-export function postcardMail(
-  {to, recipient, body, sender, position}: Postcard,
-  {title, image}: Artwork,
-  imageSource = `https://invitrotv.ru${image}`,
-) {
-  const html = `<!doctype html><html lang="ru"><body style="margin:0;background:#e9f8fa;font-family:'Code Next',sans-serif;color:#005564"><table role="presentation" width="100%"><tr><td align="center" style="padding:28px 14px"><table role="presentation" width="560" style="max-width:100%;background:white;border-radius:20px;overflow:hidden"><tr><td><img width="560" style="width:100%;display:block" src="${escapeHtml(imageSource)}" alt="${escapeHtml(title)}"></td></tr><tr><td style="padding:30px"><p style="font-size:12px;letter-spacing:2px">УТРЕННЯЯ ПОЧТА · НОВОГОДНИЙ ТЕЛЕЦЕНТР</p><h1 style="font-size:28px">${escapeHtml(recipient)}, с Новым годом!</h1><p style="font-size:18px;line-height:1.65;white-space:pre-wrap">${escapeHtml(body)}</p><p style="border-top:1px solid #c9e9ee;padding-top:20px">С теплом, ${escapeHtml(sender)}<br><small>${escapeHtml(position)}</small></p><p style="font-size:12px">Открытка отправлена коллегой через «НОВОГОДНИЙ ТЕЛЕЦЕНТР».</p></td></tr></table></td></tr></table></body></html>`;
-  return {
-    to,
-    subject: 'Новогодняя открытка от ' + sender,
-    html,
-    text: `${recipient}, с Новым годом!\n\n${body}\n\nС теплом, ${sender}\n${position}\nУтренняя почта — НОВОГОДНИЙ ТЕЛЕЦЕНТР`,
-  };
-}

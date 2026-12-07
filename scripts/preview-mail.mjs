@@ -1,4 +1,4 @@
-import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import {mkdir, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createServer} from 'vite';
@@ -17,8 +17,9 @@ const vite = await createServer({
 });
 
 try {
-  const [{codeMail, ticketMail, postcardMail, escapeHtml}, {standaloneTicket}, {postcards}] = await Promise.all([
+  const [{codeMail, ticketMail, escapeHtml}, {postcardMail}, {standaloneTicket}, {postcards}] = await Promise.all([
     vite.ssrLoadModule('/lib/mail/templates.ts'),
+    vite.ssrLoadModule('/lib/mail/postcard.ts'),
     vite.ssrLoadModule('/lib/ticket-standalone.ts'),
     vite.ssrLoadModule('/lib/broadcast/catalog.ts'),
   ]);
@@ -35,12 +36,13 @@ try {
   for (const {id, html} of examples) await writeFile(join(output, id + '.html'), html);
 
   for (const art of postcards) {
-    const illustration = await readFile(join(root, 'public', art.image.slice(1)));
     const message = postcardMail({
       to: 'alexey@company.test', recipient: 'Алексей', sender: participant.name, position: 'Юг',
       body: 'Спасибо за твою поддержку в этом году! Желаю тёплых праздников и хороших новостей в новом году.',
-    }, art, 'data:image/webp;base64,' + illustration.toString('base64'));
-    await writeFile(join(output, art.id + '.html'), message.html.replace('<html lang="ru">', '<html lang="ru"><head><meta charset="utf-8"></head>'));
+    }, art, 'preview-' + art.id);
+    const [image] = message.attachments;
+    const html = message.html.replace('cid:' + image.cid, `data:${image.contentType};base64,${image.content}`);
+    await writeFile(join(output, art.id + '.html'), html);
     examples.push({id: art.id, title: art.title, ...message});
   }
 

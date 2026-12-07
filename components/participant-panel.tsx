@@ -67,7 +67,7 @@ export default function ParticipantPanel({profile,onChange,onWalk}:{profile:Part
    >согласие на обработку персональных данных</a></span>
   </label>}
   <button data-ui-action="accent" className="button primary" disabled={busy || (step === 'email' && !personalDataConsent)}>{busy?'Подождите…':step==='email'?'Получить код на почту':'Подтвердить почту'}</button>
-  {step==='email'?<small>Продолжая вход, я соглашаюсь с Правилами пользования сайтом и Условиями акции.</small>:<>
+  {step==='email'?<small>Продолжая вход, я соглашаюсь с Политикой конфиденциальности и Условиями акции.</small>:<>
    <button data-ui-action="secondary" type="button" disabled={busy||remaining>0} onClick={()=>void task(requestCode)}>{remaining>0?`Новый код через ${remaining} сек.`:'Отправить новый код'}</button>
    <button data-ui-action="secondary" type="button" disabled={busy} onClick={changeEmail}>Изменить почту</button>
   </>}

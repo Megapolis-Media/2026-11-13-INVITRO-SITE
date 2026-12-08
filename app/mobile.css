@@ -1,0 +1,197 @@
+/* The public landing page scrolls as a single column on phones. */
+#telecenter .ny-site [data-ui-action].mobile-only { display: none; }
+
+@media (max-width: 760px) {
+  #telecenter:has(.ny-site) {
+    scroll-padding-top: 8px;
+    scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  #telecenter .ny-site :is(#inline-game, #games, #radio, #promo, #tickets, #orders-title) {
+    scroll-margin-top: 0;
+  }
+  #telecenter .ny-site:has(#inline-game[data-in-view], input:focus, textarea:focus, select:focus) .ny-dock {
+    visibility: hidden;
+  }
+  #telecenter .ny-site #orders .mobile-only {
+    display: flex;
+    width: 100%;
+    margin-top: 10px;
+  }
+  #telecenter .ny-site #tickets .ticket-info,
+  #telecenter .ny-site #radio .ny-section-heading { text-align: left; }
+  #telecenter .ny-site #tickets .ticket-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+  #telecenter #tickets .ticket-actions :is(button, details, summary) { width: 100%; }
+  #telecenter #tickets .ticket-actions details p { margin-inline: 0; max-width: none; }
+  #telecenter .ny-site :is(#radio .ny-section-heading, #promo .ny-promo-head, #games .studio-heading) p {
+    font-size: .9375rem;
+    line-height: 1.45;
+    max-width: none;
+    margin-inline: 0;
+  }
+  #telecenter .ny-site .landing-content .receiver-rail #radio.ny-radio,
+  #telecenter .ny-site .landing-content #promo.ny-promo:has(.promo-tv-stage) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  #telecenter .ny-site :is(#radio .ny-section-heading, #promo:has(.promo-tv-stage) .ny-promo-head) {
+    grid-area: 1 / 1;
+    width: 100%;
+  }
+  #telecenter .ny-site :is(#radio .ny-radio-object, #promo .promo-tv-stage) {
+    grid-area: 2 / 1;
+    min-width: 0;
+    width: 100%;
+    max-width: 560px;
+    justify-self: center;
+  }
+
+  /* Keep the actions discoverable without relying on hover or icon recognition. */
+  #telecenter .ny-site :is(#radio .receiver-controls, #promo .promo-tv-controls) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  #telecenter .ny-site #radio .receiver-controls:not(:has([aria-controls="orders"])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #telecenter .ny-site :is(#radio .receiver-controls, #promo .promo-tv-controls) [data-ui-action] {
+    width: 100%;
+    min-height: 68px;
+    height: auto;
+    flex-direction: column;
+    padding: 6px 3px;
+    gap: 4px;
+    font-size: .8125rem;
+    line-height: 1.15;
+  }
+  #telecenter .ny-site :is(#radio .receiver-controls, #promo .promo-tv-controls) button span:not(.ui-short-label) {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip-path: none;
+    overflow: visible;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  /* Keep the email, consent and code action together on short displays. */
+  #telecenter .ny-modal[data-slot="dialog-content"]:not(.support-modal) {
+    width: min(36rem, 100% - 20px) !important;
+    max-width: calc(100% - 20px);
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 16px !important;
+    overflow-y: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #telecenter .ny-modal:not(.support-modal) {
+    scroll-padding-top: 64px;
+  }
+  #telecenter .ny-modal:not(.support-modal) > :is([data-slot="dialog-title"], [data-slot="dialog-close"]) {
+    grid-area: 1 / 1;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  #telecenter .ny-modal:not(.support-modal) > [data-slot="dialog-title"] {
+    display: flex;
+    align-items: center;
+    background: white;
+    box-shadow: 0 -8px 0 14px white;
+    overflow-wrap: anywhere;
+  }
+  #telecenter .ny-modal:not(.support-modal) > [data-slot="dialog-close"] { justify-self: end; right: 0; }
+  #telecenter .ny-modal .account-tickets > div > :is(a, button),
+  #telecenter .ny-modal .guest-greeting .form > button { width: 100%; }
+  #telecenter .ny-modal .account-intro { flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
+  #telecenter .ny-modal :is(.participant-account, .account-tickets, .guest-greeting .form) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  #telecenter .ny-modal .guest-greeting .media-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #telecenter .ny-modal .guest-greeting .media-actions :is(.media-attach, .recording) { grid-column: 1 / -1; }
+  #telecenter .ny-modal .guest-greeting .media-actions button { padding-inline: 5px; }
+  #telecenter .ny-modal .guest-greeting .form textarea { min-height: 112px; }
+  #telecenter .ny-modal [data-slot="dialog-description"],
+  #telecenter .ny-modal .participant-auth > p,
+  #telecenter .ny-modal .participant-auth .auth-password-notice p {
+    font-size: .875rem;
+    line-height: 1.4;
+    margin: 0;
+  }
+  #telecenter .ny-modal .participant-auth {
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #telecenter .ny-modal .participant-auth > p:first-child { order: 1; color: var(--ui-muted); }
+  #telecenter .ny-modal .participant-auth .auth-password-notice { padding: 9px 10px; }
+  #telecenter .ny-modal .participant-auth .auth-password-notice p + p { margin-top: 6px; }
+  #telecenter .ny-modal .participant-auth > [data-ui-action] { width: 100%; }
+  #telecenter .ny-modal .participant-auth small { font-size: .8125rem; line-height: 1.4; }
+  #telecenter :is(.ny-site, .ny-modal) :is(.ny-consent, .check-line) input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+  #telecenter :is(.ny-site, .ny-modal) :is(.ny-consent, .check-line) { min-height: 44px; align-items: center; }
+
+  #telecenter #games .game-room > header { padding: 8px 12px; }
+  #telecenter #games .game-room > header h3 { font-size: 1.375rem; margin: 0; }
+  #telecenter #games .game-room-body { min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  #telecenter #games .game-world { aspect-ratio: auto; height: clamp(144px, 23svh, 214px); min-height: 0; }
+  #telecenter #games .game-world-bottom { inset: auto 8px 10px; gap: 6px; }
+  #telecenter #games .game-room .game-console { padding: 14px 12px; }
+  #telecenter #games .game-console h4 { font-size: 1.125rem; margin: 0 0 12px; }
+  #telecenter #games .game-round-meta { margin-bottom: 10px; flex-wrap: wrap; gap: 6px; }
+  #telecenter #games .game-word-board { padding: 12px 4px; }
+  #telecenter #games .game-help { margin: 10px 0 !important; }
+  #telecenter #games .game-keyboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(38px, 1fr));
+    gap: 5px;
+  }
+  #telecenter #games .game-keyboard [data-ui-action="key"] { width: 100%; min-width: 0; min-height: 44px; }
+  #telecenter #games .game-console-footer { margin-top: 16px; }
+  #telecenter #games .postcard-templates {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 4px 4px 10px;
+    margin-bottom: 8px;
+  }
+  #telecenter #games .postcard-templates button { flex: 0 0 clamp(114px, 40%, 172px); scroll-snap-align: start; }
+  #telecenter #games .postcard-templates span { font-size: .8125rem; line-height: 1.3; }
+  #telecenter #games .postcard-preview { padding: 0; min-height: 0; background: white; }
+  #telecenter #games .postcard-preview > img { position: static; aspect-ratio: 1.8; height: auto; }
+  #telecenter #games .postcard-preview > div { margin: 0; padding: 16px; min-height: 0; box-shadow: none; }
+  #telecenter #games .postcard-composer .form > button { width: 100%; }
+  #telecenter #games .postcard-composer textarea { min-height: 144px; }
+}
+
+@media (max-width: 650px) {
+  #telecenter .ny-site .ny-dock {
+    width: min(420px, 100% - 16px);
+    bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  #telecenter .ny-site .ny-dock > [data-ui-action] { padding-inline: 2px; min-width: 0; min-height: 48px; }
+  #telecenter .ny-site .ny-dock > .mobile-only { display: flex; }
+  #telecenter .ny-site .ny-footer .footer-contacts { display: grid; width: 100%; grid-template-columns: 1fr; }
+  #telecenter .ny-site .ny-footer .footer-contacts [data-ui-action] { width: 100%; }
+  #telecenter #games .studio-card-copy { min-width: 0; padding: 12px; }
+  #telecenter #games .studio-card-copy > [data-ui-action] { width: 100%; white-space: normal; line-height: 1.2; }
+}
+
+@media (max-width: 360px) {
+  #telecenter .ny-site .ny-header nav :is(a, button) { font-size: .875rem; }
+  #telecenter .ny-site .solo-hero .ticket-cta { font-size: .875rem; padding-inline: 8px; }
+  #telecenter #games .studio-card-copy h3 { font-size: 1.125rem; }
+}

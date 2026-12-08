@@ -39,7 +39,33 @@ async function request(body:Record<string,unknown>){const seq=++requestSeq.curre
   else if(v.round.solved)setMessage('Верно! Задание пройдено.');
  }
  if(v.round.finished){stop()}else if(body.action==='answer')setMessage('Пока не совпало. Послушайте ещё раз.')}catch(e){if(seq===requestSeq.current)setMessage((e as Error).message)}finally{if(seq===requestSeq.current)setBusy(false)}}
+// Only clear the floating navigation while the game is actually on screen.
+useEffect(()=>{
+ const room=stage.current;
+ if(!room || studio || !('IntersectionObserver' in window))return;
+ const observer=new IntersectionObserver(([entry])=>{
+   room.toggleAttribute('data-in-view',entry.isIntersecting);
+ },{rootMargin:'-60px 0px -80px'});
+ observer.observe(room);
+ return ()=>observer.disconnect();
+},[game,studio]);
+
+function showRoom(){
+ stage.current?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+}
+function closeRoom(){
+ const card=stage.current?.parentElement?.querySelector<HTMLButtonElement>('.studio-card.selected');
+ stop();
+ requestSeq.current++;
+ setGame('');
+ setBusy(false);
+ if(card && matchMedia('(max-width: 760px)').matches){
+   card.focus({preventScroll:true});
+   card.scrollIntoView({block:'center'});
+ }
+}
 function open(id:string) {
+ if(id===game){showRoom();return}
  stop();
  requestSeq.current++;
  setGame(id);
@@ -51,9 +77,9 @@ function open(id:string) {
  setMessage('');
  setBusy(false);
  if (id !== 'mail' && !completed(id)) void request({action:'start',game:id});
- setTimeout(()=>stage.current?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}),80);
+ setTimeout(showRoom,80);
 }
-function next(){stop();setBallDismissed(false);setNoteCount(7);setRound(null);void request({action:'start',game})}
+function next(){if(!studio && matchMedia('(max-width: 760px)').matches)showRoom();stop();setBallDismissed(false);setNoteCount(7);setRound(null);void request({action:'start',game})}
 async function listen(){if(!audio.current||!round)return;onAudio();if(playing){audio.current.pause();audio.current.currentTime=0;setPlaying(false);return}try{audio.current.currentTime=0;await audio.current.play()}catch{setMessage('Не удалось включить звук. Нажмите ещё раз.')}}
 useEffect(()=>{
  let live=true;
@@ -75,7 +101,7 @@ const total = totals?.[key] ?? progress?.[key].total;
 const countLabel=(id:string)=>{if(id!=='yak'&&id!=='pelsh')return 'Ваше поздравление';const total=progress?.[id].total??totals?.[id];return total===undefined?'':`Пройдено ${progress?.[id].solved??(game===id?round?.played:0)??0} из ${total}`};
 return <section className="ny-section ny-games game-studios" id={studio?undefined:'games'} data-active-game={game} data-ball-dismissed={ballDismissed}>{!studio&&<><div className="studio-heading"><div><h2 style={{whiteSpace:'pre-line'}}>{title}</h2><p>Пройдите все задания в обеих играх — «Поле чудес» и&nbsp;«Угадай&nbsp;мелодию», — чтобы получить второй билет.<br/>А в&nbsp;«Утренней почте» можно создать персональную новогоднюю открытку для коллег!</p></div>{hasTicket&&<div className="studio-score">Второй билет уже у вас</div>}</div>
 <div className="studio-cards">{studios.map((s,i)=><button key={s.id} className={'studio-card '+(game===s.id?'selected':'')} onClick={()=>open(s.id)} aria-expanded={game===s.id} aria-controls="inline-game"><div className="studio-card-picture" data-mechanism={s.id}><img src={s.id==='mail'?'/games-v2/mail-empty.png':`/games-v2/${s.id}.webp`} alt={s.id==='yak'?'Объёмный голубой барабан без букв':s.id==='pelsh'?'Голубая пластинка, микрофон и наушники':'Новогодний телевизор и конверт'} loading="lazy"/><CardMechanism kind={s.id}/><span className="studio-card-number">0{i+1}</span><span className="studio-card-count">{countLabel(s.id)}</span></div><div className="studio-card-copy"><h3>{s.name}</h3><p>{s.hint}</p><span data-ui-action="secondary">{s.action}</span></div></button>)}</div>
-</>}{game&&<div className="game-room" id="inline-game" ref={stage}><header><div><h3>{active?.name}</h3></div>{!studio&&<button data-ui-action="icon" className="game-close" aria-label="Закрыть игру" onClick={()=>{stop();requestSeq.current++;setGame('');setBusy(false)}}>×</button>}</header>
+</>}{game&&<div className="game-room" id="inline-game" ref={stage}><header><div><h3>{active?.name}</h3></div>{!studio&&<button data-ui-action="icon" className="game-close" aria-label="Закрыть игру" onClick={closeRoom}>×</button>}</header>
 <div className="game-room-body"><div className={'game-world '+(playing?'is-playing':'')} style={{'--scene-image':`url(/games-v2/${game}.webp)`} as React.CSSProperties}><Scene name={game} moving={game==='yak'?spinning:playing}/>{!practiceFinished&&!gameComplete&&<div className="game-world-bottom"><span className="game-live" role="status"><i/>{playing?'ЗВУЧИТ МЕЛОДИЯ':canNameLetter && ballDismissed?'Назовите букву':spinning?'БАРАБАН ВРАЩАЕТСЯ':'ваш ход'}</span>{game==='yak'&&<button data-ui-action="solid" className="game-mechanical-button" disabled={spinning} onClick={()=>{setBallDismissed(true);setSpinning(true);timer.current=setTimeout(()=>setSpinning(false),6000)}}><RotateCw size={18}/>{spinning?'Крутим…':'Крутить барабан'}</button>}{game==='pelsh'&&<button data-ui-action="solid" className="game-mechanical-button" disabled={!round||busy} onClick={()=>void listen()}>{playing?<Square size={16}/>:<Play size={16}/>} {playing?'Стоп':'Слушать мелодию'}</button>}</div>}{game==='pelsh'&&<div className={'game-meter '+(playing?'active':'')} aria-hidden="true">{Array.from({length:24},(_,i)=><i key={i} style={{animationDelay:`-${i*.13}s`,height:`${14+(i*17)%47}px`}}/>)}</div>}</div>
 <div className="game-console">{game==='mail'?(profile?<PostcardComposer profile={profile}/>:<SubmissionSignIn onSignIn={onRegister} message="Чтобы отправить открытку, войдите в «Мой билет»" buttonLabel="Мой билет" pulse/>):gameComplete?<section className="game-practice-result" aria-label="Результат игры">
  <div role="status">

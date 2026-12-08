@@ -1,7 +1,7 @@
 'use client';
 import brandWordmark from '@/lib/assets/brand-invitro-ru.svg?url';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
-import {Play,Square,Tv,Ticket,Mail,Music2} from 'lucide-react';
+import {Play,Square,Tv,Ticket,Mail,Music2,Gamepad2} from 'lucide-react';
 import {useEvent} from '@/components/event/use-event';
 import Television,{Winners} from '@/components/event/television';
 import './event.css';
@@ -35,6 +35,7 @@ import './motion72.css';
 import './motion73.css';
 import './kv-stage.css';
 import './kv-studio.css';
+import './mobile.css';
 import Ticket3D from '@/components/ticket-3d';
 import SubmissionSignIn from '@/components/submission-sign-in';
 import SnowLayer from '@/components/snow-layer';
@@ -137,6 +138,8 @@ function toggleRadio(){if(playing||radioConnecting||startingRadio.current){stop(
 function filmSound(){const on=!sound;if(on)stop();if(video.current)video.current.muted=!on;setSound(on)}
 const [ordersOpen,setOrdersOpen]=useState(false);
 const ordersHeading=useRef<HTMLHeadingElement>(null);
+const ordersButton=useRef<HTMLButtonElement>(null);
+const panelTitle=useRef<HTMLHeadingElement>(null);
 useEffect(()=>{
  if(!ordersOpen||!scene.blocks.orders)return;
  ordersHeading.current?.focus({preventScroll:true});
@@ -170,7 +173,7 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
  <div className="ny-radio-object"><RadioDial playing={playing}/>
   <div className="receiver-controls" role="group" aria-label="Управление ИНВИТРО FM">
    <button data-ui-action="solid" type="button" className="receiver-play" title={playing?'Остановить радио':'Включить радио'} onClick={toggleRadio} aria-pressed={playing}>{playing?<Square/>:<Play/>}<span>{radioConnecting?'Настройка':playing?'Стоп':radioBlocked?'Включить звук':'Слушать'}</span></button>
-   <button data-ui-action="secondary" type="button" aria-label="Передать привет" title="Передать привет" onClick={()=>setPanel('greeting')}><Mail/><span className="ui-full-label">Передать привет</span><span className="ui-short-label" aria-hidden="true">Привет</span></button>{scene.blocks.orders&&<button data-ui-action="secondary" type="button" aria-label="Стол заказов" title="Стол заказов" {...ordersDisclosure}><Music2/><span className="ui-full-label">Стол заказов</span><span className="ui-short-label" aria-hidden="true">Заказы</span></button>}
+   <button data-ui-action="secondary" type="button" aria-label="Передать привет" title="Передать привет" onClick={()=>setPanel('greeting')}><Mail/><span className="ui-full-label">Передать привет</span><span className="ui-short-label" aria-hidden="true">Привет</span></button>{scene.blocks.orders&&<button data-ui-action="secondary" type="button" ref={ordersButton} aria-label="Стол заказов" title="Стол заказов" {...ordersDisclosure}><Music2/><span className="ui-full-label">Стол заказов</span><span className="ui-short-label" aria-hidden="true">Заказы</span></button>}
   </div>
   <div className="receiver-status" role="status">{radioBlocked?'Нажмите «Включить звук», чтобы услышать эфир.':radioConnecting?'Подключаем эфир…':playing?'В эфире':''}</div>
  </div>
@@ -179,7 +182,13 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
  <header className="orders-heading"><h2 id="orders-title" ref={ordersHeading} tabIndex={-1} style={{whiteSpace:'pre-line'}}>{scene.ordersTitle}</h2><p>{scene.ordersText}</p></header>
  <div className="orders-art"><div className="ny-record kv-order-deck" aria-hidden="true">{ordersOpen&&ballMotion
   ? <video src="/games-v2/pelsh-loop.mp4" poster="/games-v2/pelsh.webp" autoPlay muted loop playsInline/>
-  : <img src="/games-v2/pelsh.webp" alt=""/>}</div></div><div className="ny-request">{requested?<div role="status"><span className="ny-kicker">ЗАЯВКА ПРИНЯТА</span><h3>Песня — у редактора.</h3><p>Команда радио выберет заявки для эфира.</p><button data-ui-action="solid" className="ny-button" onClick={()=>{setRequested(false);requestId.current=''}}>Заказать ещё</button></div>:<form onSubmit={async e=>{e.preventDefault();setBusy(true);setNotice('');const form=new FormData(e.currentTarget);form.set('id',requestId.current ||=crypto.randomUUID());form.set('kind','order');form.set('recipient','Редактор радио');form.set('body',String(form.get('body')||'Заказ песни'));try{await sendBroadcast(form);setRequested(true)}catch(e){setNotice((e as Error).message)}finally{setBusy(false)}}}><label>Исполнитель и песня<input name="track" placeholder="Что поставить для вас?" required maxLength={200}/></label><label>Ваше имя и фамилия<input name="name" defaultValue={profile?.name||''} placeholder="Имя и фамилия" required minLength={2} maxLength={120}/></label><label>Кому посвящаете?<input name="body" placeholder="Коллеге, команде или всем сразу" maxLength={600}/></label><label className="ny-consent"><input type="checkbox" name="consent" value="true" required/>Разрешаю использовать заявку в корпоративном эфире.</label><button data-ui-action="accent" className="ny-button orange" disabled={busy}>{busy?'Отправляем…':'Заказать песню'} <Music2 size={18}/></button></form>}</div></section></div></div>}
+  : <img src="/games-v2/pelsh.webp" alt=""/>}</div></div><div className="ny-request">{requested?<div role="status"><span className="ny-kicker">ЗАЯВКА ПРИНЯТА</span><h3>Песня — у редактора.</h3><p>Команда радио выберет заявки для эфира.</p><button data-ui-action="solid" className="ny-button" onClick={()=>{setRequested(false);requestId.current=''}}>Заказать ещё</button></div>:<form onSubmit={async e=>{e.preventDefault();setBusy(true);setNotice('');const form=new FormData(e.currentTarget);form.set('id',requestId.current ||=crypto.randomUUID());form.set('kind','order');form.set('recipient','Редактор радио');form.set('body',String(form.get('body')||'Заказ песни'));try{await sendBroadcast(form);setRequested(true)}catch(e){setNotice((e as Error).message)}finally{setBusy(false)}}}><label>Исполнитель и песня<input name="track" placeholder="Что поставить для вас?" required maxLength={200}/></label><label>Ваше имя и фамилия<input name="name" defaultValue={profile?.name||''} placeholder="Имя и фамилия" required minLength={2} maxLength={120}/></label><label>Кому посвящаете?<input name="body" placeholder="Коллеге, команде или всем сразу" maxLength={600}/></label><label className="ny-consent"><input type="checkbox" name="consent" value="true" required/>Разрешаю использовать заявку в корпоративном эфире.</label><button data-ui-action="accent" className="ny-button orange" disabled={busy}>{busy?'Отправляем…':'Заказать песню'} <Music2 size={18}/></button></form>}
+  {scene.blocks.radio && mode!=='live' && <button type="button" className="mobile-only" data-ui-action="secondary" onClick={()=>{
+    setOrdersOpen(false);
+    ordersButton.current?.focus({preventScroll:true});
+    ordersButton.current?.scrollIntoView({block:'center'});
+  }}>Свернуть стол заказов</button>}
+ </div></section></div></div>}
 {scene.blocks.promo&&<section className="ny-section ny-promo" id="promo"><div className="ny-promo-head"><div><span className="ny-kicker">{mode==='before'?'':mode==='live'?'МЫ В ЭФИРЕ':'ПОВТОР ШОУ'}</span><h2 style={{whiteSpace:'pre-line'}}>{scene.mediaTitle}</h2></div><div><p>{scene.mediaText}</p></div></div>{mode==='before'?<PromoTelevision src={config.opener} videoRef={video} sound={sound} onSound={filmSound}/>:<Television config={config} mode={mode} onAudio={focusAudio} onGreeting={()=>setPanel('greeting')}/>}</section>}
 {scene.blocks.winners&&<Winners config={config}/>}
 {scene.blocks.games&&<InlineGames title={scene.gamesTitle} profile={profile} onProfile={setProfile} onAudio={focusAudio} onRegister={()=>setPanel('account')}/>}
@@ -210,15 +219,22 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
     <a data-ui-action="secondary" href="#home">Наверх</a>
   </div>
 </footer></main>
-<aside ref={dock} className="ny-dock" aria-label="Управление эфиром">{mode!=='live'&&scene.blocks.radio&&<button data-ui-action="solid" onClick={()=>void toggleRadio()} aria-label={playing?'Остановить радио':radioBlocked?'Включить звук радио':'Включить радио'}>{playing?<Square size={19}/>:<Play size={19}/>}<span className="ui-full-label">{radioConnecting?'Настройка':playing?'Стоп':radioBlocked?'Включить звук':'Радио'}</span><span className="ui-short-label" aria-hidden="true">{playing?'Стоп':radioBlocked?'Звук':'Радио'}</span></button>}{(playing||radioConnecting)&&scene.blocks.radio&&mode!=='live'&&<div className="ny-dock-track"><img src="/favicon.svg" alt=""/><span>ИНВИТРО FM<small>{radioConnecting?'Подключение…':'В эфире'}</small></span></div>}<button data-ui-action="secondary" aria-label="Мой билет" onClick={()=>setPanel('account')}><Ticket size={19}/><span>Мой билет</span></button>{scene.blocks.promo&&<a data-ui-action="secondary" href="#promo"><Tv size={19}/><span>Эфир</span></a>}</aside>
+<aside ref={dock} className="ny-dock" aria-label="Управление эфиром">{mode!=='live'&&scene.blocks.radio&&<button data-ui-action="solid" onClick={()=>void toggleRadio()} aria-label={playing?'Остановить радио':radioBlocked?'Включить звук радио':'Включить радио'}>{playing?<Square size={19}/>:<Play size={19}/>}<span className="ui-full-label">{radioConnecting?'Настройка':playing?'Стоп':radioBlocked?'Включить звук':'Радио'}</span><span className="ui-short-label" aria-hidden="true">{playing?'Стоп':radioBlocked?'Звук':'Радио'}</span></button>}{(playing||radioConnecting)&&scene.blocks.radio&&mode!=='live'&&<div className="ny-dock-track"><img src="/favicon.svg" alt=""/><span>ИНВИТРО FM<small>{radioConnecting?'Подключение…':'В эфире'}</small></span></div>}<button data-ui-action="secondary" aria-label="Мой билет" onClick={()=>setPanel('account')}><Ticket size={19}/><span>Мой билет</span></button>
+ {scene.blocks.games&&<a data-ui-action="secondary" className="mobile-only" href="#games"><Gamepad2 size={19}/><span>Игры</span></a>}
+ {scene.blocks.promo&&<a data-ui-action="secondary" href="#promo"><Tv size={19}/><span>Эфир</span></a>}</aside>
 {notice&&<div className="ny-notice" role="status">{notice}<button data-ui-action="icon" aria-label="Закрыть уведомление" onClick={()=>setNotice('')}>×</button></div>}
 <Dialog open={!!panel} onOpenChange={o=>{if(!o)setPanel('')}}>
-  <DialogContent className={`ny-modal${panel==='support'?' support-modal':''}`} onCloseAutoFocus={event=>{
+  <DialogContent className={`ny-modal${panel==='support'?' support-modal':''}`} onOpenAutoFocus={event=>{
+    if (panel!=='support' && panelTitle.current && matchMedia('(max-width: 760px), (pointer: coarse)').matches) {
+      event.preventDefault();
+      panelTitle.current.focus({preventScroll:true});
+    }
+  }} onCloseAutoFocus={event=>{
     if (!restoreSupportFocus.current) return;
     restoreSupportFocus.current=false;
     if (supportButton.current) { event.preventDefault(); supportButton.current.focus(); }
   }}>
-    <DialogTitle>{panel==='support'?'Техническая поддержка':panel==='greeting'?'Привет в эфир':'Ваш билет'}</DialogTitle>
+    <DialogTitle ref={panelTitle} tabIndex={-1}>{panel==='support'?'Техническая поддержка':panel==='greeting'?'Привет в эфир':'Ваш билет'}</DialogTitle>
     {panel==='support'&&<DialogDescription>Создайте обращение или откройте переписку.</DialogDescription>}
     {panel==='greeting'&&profile&&<DialogDescription>Поздравьте коллег — редактор передаст ваши слова в эфир.</DialogDescription>}
     {panel==='account'&&!profile&&<DialogDescription>Войдите по адресу корпоративной электронной почты. После регистрации вы сразу получите первый лотерейный билет.</DialogDescription>}

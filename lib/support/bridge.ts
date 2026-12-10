@@ -2,15 +2,19 @@ import { env } from 'cloudflare:workers';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { db, fail, identity, sameOrigin } from '@/lib/participant/server';
-import { message, messagePage, newMessage, newTicket, ticket, ticketPage } from './contract';
+import { message, messagePage, newMessage, newTicket, recoveryCode, recoveryDetails, ticket, ticketPage } from './contract';
 import { supportCookieName, supportCookieAttributes } from './cookie';
 
 const tokenPattern = /^[A-Za-z0-9_-]{20,512}$/;
 const upstreamSession = z.object({ visitorToken: z.string().regex(tokenPattern) });
-const guestVisitor = z.object({ kind: z.literal('guest') });
-const sessionWithKind = upstreamSession.extend({ visitor: z.object({ kind: z.enum(['guest', 'account']) }) });
-const guestName = z.object({ name: z.string().trim().min(1).max(120) }).strict();
-const recovery = z.object({ recoveryCode: z.string().trim().regex(tokenPattern) }).strict();
+const guestVisitor = z.object({
+  kind: z.literal('guest'),
+  name: z.string().max(120),
+  email: z.string().max(254).nullish(),
+});
+const guestSessionResponse = upstreamSession.extend({ visitor: guestVisitor });
+const guestContact = z.object({ name: z.string().trim().min(1).max(120), email: z.string().trim().max(254).email() }).strict();
+const recovery = z.object({ recoveryCode }).strict();
 const noPayload = z.object({}).strict();
 const createdTicket = z.object({ ticket });
 const sentMessage = z.object({ message });
@@ -121,6 +125,9 @@ async function platform<T>(settings: SupportConfig, path: string, schema: z.ZodT
     if (response.status === 401 && code.success && code.data.code === 'SESSION_INVALID') {
       throw new InvalidSupportSession();
     }
+    if (response.status === 401 && code.success && code.data.code === 'RECOVERY_INVALID') {
+      throw fail('Код неверный или истёк. Проверьте четыре символа и попробуйте снова.', 401);
+    }
     if (response.status === 404 && session) throw fail('Обращение не найдено или недоступно.', 404);
     if (response.status === 409 && session) throw fail('Обращение закрыто или уже изменилось. Обновите переписку.', 409);
     if (response.status === 429) throw fail('Слишком много запросов. Попробуйте немного позже.', 429);
@@ -159,13 +166,18 @@ async function participantId(request: Request) {
   }
 }
 
-async function createAccountSession(settings: SupportConfig, userId: string) {
-  const participant = await db().prepare('SELECT first,last FROM participants WHERE id=?').bind(userId)
-    .first<{ first: string; last: string }>();
+async function accountSession(settings: SupportConfig, userId: string, token?: string) {
+  const participant = await db().prepare('SELECT first,last,email FROM participants WHERE id=?').bind(userId)
+    .first<{ first: string; last: string; email: string }>();
   if (!participant) throw fail('Войдите в кабинет, чтобы открыть чат поддержки.', 401);
   const name = [participant.first, participant.last].filter(Boolean).join(' ').trim().slice(0, 120) || 'Участник ИНВИТРО';
-  const session = await platform(settings, '/sessions', upstreamSession, undefined, { kind: 'account', name, externalUserId: userId });
-  return session.visitorToken;
+  const profile = { kind: 'account', name, email: participant.email, externalUserId: userId };
+  try {
+    return (await platform(settings, '/sessions', upstreamSession, token, profile)).visitorToken;
+  } catch (error) {
+    if (!token || !(error instanceof InvalidSupportSession)) throw error;
+    return (await platform(settings, '/sessions', upstreamSession, undefined, profile)).visitorToken;
+  }
 }
 
 function requireGuestSession(): never {
@@ -184,18 +196,34 @@ async function guestRate(settings: SupportConfig, category: string, principal: s
   if (!update.results.length) throw fail('Слишком много попыток. Попробуйте через минуту.', 429);
 }
 
+function resumeGuest(settings: SupportConfig, token: string) {
+  return platform(settings, '/sessions/resume', guestSessionResponse, undefined, { token });
+}
+
 async function guestSession(request: Request, action: string, settings: SupportConfig, token?: string) {
   if (action === 'session/recovery-code') {
     await input(request, noPayload);
     if (!token) return requireGuestSession();
-    await platform(settings, '/sessions/me', z.object({ visitor: guestVisitor }), token);
-    return json({ recoveryCode: token });
+    return json(await platform(settings, '/sessions/recovery-code', recoveryDetails, token, {}));
   }
-  await guestRate(settings, 'start', request.headers.get('cf-connecting-ip') || 'unknown', 12);
-  const session = action === 'session/recover'
-    ? await platform(settings, '/sessions/resume', sessionWithKind, undefined, { token: (await input(request, recovery)).recoveryCode })
-    : await platform(settings, '/sessions', sessionWithKind, undefined, { kind: 'guest', ...(await input(request, guestName)) });
-  if (session.visitor.kind !== 'guest') throw fail('Код восстановления недействителен.');
+
+  const principal = request.headers.get('cf-connecting-ip') || 'unknown';
+  if (action === 'session/recover') {
+    const data = await input(request, recovery);
+    await guestRate(settings, 'recover', principal, 12);
+    const session = await platform(settings, '/sessions/recover', guestSessionResponse, undefined, data);
+    return setSession(json({ kind: 'guest' }), settings, null, session.visitorToken);
+  }
+
+  const profile = { kind: 'guest', ...(await input(request, guestContact)) };
+  await guestRate(settings, 'start', principal, 12);
+  let session;
+  try {
+    session = await platform(settings, '/sessions', guestSessionResponse, token, profile);
+  } catch (error) {
+    if (!token || !(error instanceof InvalidSupportSession)) throw error;
+    session = await platform(settings, '/sessions', guestSessionResponse, undefined, profile);
+  }
   return setSession(json({ kind: 'guest' }), settings, null, session.visitorToken);
 }
 
@@ -222,10 +250,22 @@ export async function handleSupport(request: Request, path: string[]) {
     const cookie = readSession(request, userId);
     const stored = cookie && timingSafeEqual(Buffer.from(cookie.signature, 'hex'),
       Buffer.from(sessionSignature(settings, userId, cookie.token), 'hex')) ? cookie.token : undefined;
-    if (isSession) {
-      if (userId !== null) throw fail('История гостя открывается в сеансе без аккаунта.', 409);
-      return await guestSession(request, action, settings, stored);
+    if (isSession && userId !== null) throw fail('История гостя открывается в сеансе без аккаунта.', 409);
+    let token = stored;
+    let guest: z.infer<typeof guestVisitor> | undefined;
+    const firstPage = isList && !write && !url.searchParams.has('before');
+    if (userId === null && cookie && action !== 'session/recover' && (!stored || firstPage)) {
+      // Revalidate existing guest cookies after an integration key rotation.
+      if (!stored) await guestRate(settings, 'start', request.headers.get('cf-connecting-ip') || 'unknown', 12);
+      try {
+        const resumed = await resumeGuest(settings, cookie.token);
+        token = resumed.visitorToken;
+        guest = resumed.visitor;
+      } catch (error) {
+        if (action !== 'session' || !(error instanceof InvalidSupportSession)) throw error;
+      }
     }
+    if (isSession) return await guestSession(request, action, settings, token);
     let payload: object | undefined;
     if (write) payload = isList ? await input(request, newTicket) : await input(request, newMessage);
     let resource = isList ? '/tickets' : `/tickets/${path[1]}/messages`;
@@ -236,14 +276,8 @@ export async function handleSupport(request: Request, path: string[]) {
       if (value !== undefined) search.set(name, value);
       resource += '?' + search;
     }
-    let token = stored;
-    if (!token && userId === null && cookie) {
-      // An integration key rotation invalidates the signature, but a guest's history remains valid.
-      await guestRate(settings, 'start', request.headers.get('cf-connecting-ip') || 'unknown', 12);
-      const { visitor } = await platform(settings, '/sessions/me', z.object({ visitor: z.object({ kind: z.string() }) }), cookie.token);
-      if (visitor.kind === 'guest') token = cookie.token;
-    }
-    token ??= userId !== null ? await createAccountSession(settings, userId) : requireGuestSession();
+    if (userId !== null && (firstPage || !token)) token = await accountSession(settings, userId, token);
+    token ??= requireGuestSession();
     if (write && userId === null) await guestRate(settings, 'write', token, 20);
     const load = (session: string) => {
       if (isList) return write
@@ -257,11 +291,12 @@ export async function handleSupport(request: Request, path: string[]) {
     try { result = await load(token); }
     catch (error) {
       if (!(error instanceof InvalidSupportSession) || !stored || userId === null) throw error;
-      token = await createAccountSession(settings, userId);
+      token = await accountSession(settings, userId);
       result = await load(token);
     }
 
-    const response = json({ ...result, kind: userId === null ? 'guest' : 'account' }, write ? 201 : 200);
+    const contact = guest && { name: guest.name, email: guest.email ?? '' };
+    const response = json({ ...result, kind: userId === null ? 'guest' : 'account', ...(contact && { contact }) }, write ? 201 : 200);
     return token !== stored ? setSession(response, settings, userId, token) : response;
   } catch (error) {
     if (error instanceof InvalidSupportSession) return json({ error: 'Гостевая сессия или код восстановления недействительны.', code: 'SUPPORT_SESSION_REQUIRED' }, 401);

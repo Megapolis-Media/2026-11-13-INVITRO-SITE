@@ -235,7 +235,7 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
     if (supportButton.current) { event.preventDefault(); supportButton.current.focus(); }
   }}>
     <DialogTitle ref={panelTitle} tabIndex={-1}>{panel==='support'?'Техническая поддержка':panel==='greeting'?'Привет в эфир':'Ваш билет'}</DialogTitle>
-    {panel==='support'&&<DialogDescription>Создайте обращение или откройте переписку.</DialogDescription>}
+    {panel==='support'&&<DialogDescription className="sr-only">Создайте обращение или откройте переписку.</DialogDescription>}
     {panel==='greeting'&&profile&&<DialogDescription>Поздравьте коллег — редактор передаст ваши слова в эфир.</DialogDescription>}
     {panel==='account'&&!profile&&<DialogDescription>Войдите по адресу корпоративной электронной почты. После регистрации вы сразу получите первый лотерейный билет.</DialogDescription>}
     {panel==='support'?<Suspense fallback={<p role="status">Открываем чат поддержки…</p>}><SupportChat key={profile?.id ?? 'guest'} onSignIn={()=>setPanel('account')}/></Suspense>

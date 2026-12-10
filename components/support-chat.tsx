@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { MessagePage, SupportMessage, SupportTicket, TicketPage } from '@/lib/support/contract';
+import type { MessagePage, RecoveryDetails, SupportMessage, SupportTicket, TicketPage } from '@/lib/support/contract';
+import { recoveryCodePattern, supportTopics } from '@/lib/support/fields';
 import './support-chat.css';
 
-const statuses = { NEW: 'Новое', IN_PROGRESS: 'В работе', CLOSED: 'Закрыто' };
+const statuses = { NEW: 'Ожидает ответа', IN_PROGRESS: 'В работе', CLOSED: 'Закрыто' };
 const timeFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
+const expiryFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 class SupportError extends Error {
   constructor(message: string, readonly code: string) { super(message); }
@@ -30,10 +32,15 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'Чат поддержки временно недоступен.';
 }
 
-type Draft = { subject: string; body: string };
+type Contact = { name: string; email: string };
+type Draft = Contact & { subject: string; body: string };
+const emptyContact: Contact = { name: '', email: '' };
+type InboxPage = TicketPage & { kind: 'guest' | 'account'; contact?: Contact };
+type OpenTicket = { ticket: SupportTicket; guest: boolean; showRecovery?: boolean };
 
-function SupportForm({ newTicket, send }: {
+function SupportForm({ newTicket, contact, send }: {
   newTicket?: boolean;
+  contact?: Contact;
   send: (draft: Draft, requestId: string, signal: AbortSignal) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -47,12 +54,13 @@ function SupportForm({ newTicket, send }: {
     if (pending.current) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
-    const draft = { subject: String(fields.get('subject') ?? '').trim(), body: String(fields.get('message') ?? '').trim() };
+    const field = (name: keyof Draft) => String(fields.get(name) ?? '').trim();
+    const draft = { subject: field('subject'), body: field('body'), name: field('name'), email: field('email') };
     if (!draft.body || (newTicket && !draft.subject)) {
-      setError(newTicket ? 'Введите тему и опишите проблему.' : 'Введите сообщение.');
+      setError(newTicket ? 'Выберите тему и введите сообщение.' : 'Введите сообщение.');
       return;
     }
-    if (last.current?.draft.subject !== draft.subject || last.current.draft.body !== draft.body) {
+    if (!last.current || (Object.keys(draft) as (keyof Draft)[]).some(key => last.current?.draft[key] !== draft[key])) {
       last.current = { draft, id: crypto.randomUUID() };
     }
     const current = new AbortController();
@@ -70,33 +78,53 @@ function SupportForm({ newTicket, send }: {
     }
   }
 
-  return <form className="form support-chat-form" onSubmit={submit}>
-    {newTicket && <label>Тема<input name="subject" maxLength={160} required disabled={busy} /></label>}
-    <label>{newTicket ? 'Что случилось?' : 'Сообщение'}<textarea name="message" maxLength={4000} required disabled={busy} /></label>
+  return <form className={`form support-chat-form${newTicket ? '' : ' support-chat-composer'}`} onSubmit={submit}>
+    {contact && <div className="support-chat-contact">
+      <label>Ваше имя<input name="name" autoComplete="name" defaultValue={contact.name} maxLength={120} required disabled={busy} /></label>
+      <label>Электронная почта<input type="email" name="email" autoComplete="email" defaultValue={contact.email} maxLength={254} required disabled={busy} /></label>
+    </div>}
+    {newTicket && <label>Тема<select name="subject" defaultValue="" required disabled={busy}>
+      <option value="" disabled>Выберите тему</option>
+      {supportTopics.map(topic => <option key={topic}>{topic}</option>)}
+    </select></label>}
+    <label><span className={newTicket ? undefined : 'sr-only'}>Сообщение</span>
+      <textarea name="body" rows={newTicket ? 3 : 1} placeholder={newTicket ? undefined : 'Сообщение…'} maxLength={4000} required disabled={busy} />
+    </label>
     {error && <p role="alert" className="support-chat-error">{error}</p>}
-    <button type="submit" data-ui-action="solid" className="ny-button" disabled={busy}>{busy ? 'Отправляем…' : 'Отправить'}</button>
+    <button type="submit" data-ui-action="solid" className="ny-button" disabled={busy} aria-busy={busy}>
+      {busy ? 'Отправляем…' : newTicket ? 'Начать чат' : 'Отправить'}
+    </button>
   </form>;
 }
 
-function GuestSetup({ ready, onSignIn }: { ready: () => void; onSignIn: () => void }) {
-  const [recover, setRecover] = useState(false);
+function NewTicketForm({ contact, showRecovery, choose }: { contact?: Contact; showRecovery?: boolean; choose: (value: OpenTicket) => void }) {
+  return <SupportForm newTicket contact={contact} send={async ({ name, email, subject, body }, clientRequestId, signal) => {
+    if (contact) await support('/session', signal, { name, email });
+    const { ticket } = await support<{ ticket: SupportTicket }>('/tickets', signal, { subject, body, clientRequestId });
+    if (!signal.aborted) choose({ ticket, guest: Boolean(contact), showRecovery });
+  }} />;
+}
+
+function GuestRestore({ back, ready }: { back: () => void; ready: (page: InboxPage) => void }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const codeInput = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => { codeInput.current?.focus(); }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current) return;
-    const field = recover ? 'recoveryCode' : 'name';
-    const value = String(new FormData(event.currentTarget).get(field) ?? '').trim();
+    const recoveryCode = String(new FormData(event.currentTarget).get('code') ?? '').trim().toUpperCase();
     const request = new AbortController();
     pending.current = request;
     setBusy(true);
     setError('');
     try {
-      await support(recover ? '/session/recover' : '/session', request.signal, { [field]: value });
-      if (!request.signal.aborted) ready();
+      await support('/session/recover', request.signal, { recoveryCode });
+      const page = await support<InboxPage>('/tickets', request.signal);
+      if (!request.signal.aborted) ready(page);
     } catch (error) {
       if (!request.signal.aborted) setError(errorText(error));
     } finally {
@@ -106,62 +134,97 @@ function GuestSetup({ ready, onSignIn }: { ready: () => void; onSignIn: () => vo
   }
 
   return <div className="support-chat">
-    <form className="form" key={String(recover)} onSubmit={submit}>
-      {recover
-        ? <label>Код восстановления<input name="recoveryCode" type="password" autoComplete="off" minLength={20} maxLength={512} required disabled={busy}/></label>
-        : <label>Как к вам обращаться?<input name="name" autoComplete="name" maxLength={120} required disabled={busy}/></label>}
+    <form className="form support-chat-form" onSubmit={submit}>
+      <label>Код восстановления<input ref={codeInput} name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false}
+        minLength={4} maxLength={4} pattern={recoveryCodePattern} required disabled={busy} /></label>
       {error && <p role="alert" className="support-chat-error">{error}</p>}
       <button type="submit" data-ui-action="solid" className="ny-button" disabled={busy}>
-        {busy ? 'Подключаем…' : recover ? 'Восстановить переписку' : 'Начать гостевой чат'}
+        {busy ? 'Восстанавливаем…' : 'Восстановить переписку'}
       </button>
     </form>
-    <div className="support-chat-actions">
-      <button type="button" data-ui-action="secondary" disabled={busy} onClick={() => { setError(''); setRecover(value => !value); }}>
-        {recover ? 'Начать новый чат' : 'Есть код восстановления'}
-      </button>
-      <button type="button" data-ui-action="secondary" disabled={busy} onClick={onSignIn}>Войти в аккаунт</button>
-    </div>
+    <button type="button" data-ui-action="secondary" disabled={busy} onClick={back}>К новому обращению</button>
   </div>;
 }
 
-function GuestRecoveryCode() {
-  const [code, setCode] = useState('');
+function GuestRecoveryCode({ initiallyOpen = false }: { initiallyOpen?: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen);
+  const [details, setDetails] = useState<RecoveryDetails>();
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const pending = useRef<AbortController | null>(null);
-  useEffect(() => () => pending.current?.abort(), []);
+  const [attempt, setAttempt] = useState(0);
+  const [copyStatus, setCopyStatus] = useState('');
+  const codeInput = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
 
-  async function reveal() {
-    if (code) { setCode(''); return; }
-    if (pending.current) return;
+  useEffect(() => {
+    if (!open) {
+      if (returnFocus.current) trigger.current?.focus();
+      return;
+    }
     const request = new AbortController();
-    pending.current = request;
-    setBusy(true);
-    setError('');
-    try {
-      const { recoveryCode } = await support<{ recoveryCode: string }>('/session/recovery-code', request.signal, {});
-      if (!request.signal.aborted) setCode(recoveryCode);
-    } catch (error) {
+    void support<RecoveryDetails>('/session/recovery-code', request.signal, {}).then(value => {
+      if (!request.signal.aborted) setDetails(value);
+    }).catch(error => {
       if (!request.signal.aborted) setError(errorText(error));
-    } finally {
-      pending.current = null;
-      if (!request.signal.aborted) setBusy(false);
+    });
+    return () => request.abort();
+  }, [open, attempt]);
+
+  async function copy() {
+    if (!details) return;
+    try {
+      await navigator.clipboard.writeText(details.recoveryCode);
+      setCopyStatus('Код скопирован');
+    } catch {
+      codeInput.current?.focus();
+      codeInput.current?.select();
+      setCopyStatus('Скопируйте выделенный код.');
     }
   }
 
-  return <div className="support-chat form">
-    <button type="button" data-ui-action="secondary" disabled={busy} onClick={reveal}>
-      {busy ? 'Загружаем код…' : code ? 'Скрыть код восстановления' : 'Показать код восстановления'}
-    </button>
-    {code && <><label>Код восстановления<input value={code} readOnly onFocus={event => event.currentTarget.select()}/></label>
-      <p>Сохраните его, чтобы открыть гостевые обращения в другом браузере. Никому не передавайте этот код.</p></>}
-    {error && <p role="alert" className="support-chat-error">{error}</p>}
+  return <div className="support-chat-recovery">
+    {!open ? <button ref={trigger} type="button" data-ui-action="secondary" onClick={() => setOpen(true)}>
+      Показать код восстановления
+    </button> : <section className="support-chat-code" aria-label="Сохраните код">
+      <div className="support-chat-code-heading">
+        <strong>Сохраните код</strong>
+        {details && <time dateTime={details.expiresAt}>До {expiryFormat.format(new Date(details.expiresAt))}</time>}
+      </div>
+      <div className="support-chat-code-actions">
+        {details && <>
+          <input ref={codeInput} aria-label="Код восстановления" value={details.recoveryCode} readOnly onFocus={event => event.currentTarget.select()} />
+          <button type="button" data-ui-action="secondary" onClick={() => void copy()}>Скопировать</button>
+        </>}
+        {!details && !error && <p role="status">Загружаем код…</p>}
+        {error && <button type="button" data-ui-action="secondary" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Повторить</button>}
+        <button type="button" data-ui-action="secondary" onClick={() => {
+          returnFocus.current = true;
+          setOpen(false);
+          setDetails(undefined);
+          setCopyStatus('');
+          setError('');
+        }}>Готово</button>
+      </div>
+      {details && <p>На другом устройстве выберите «У меня есть код».</p>}
+      {copyStatus && <p role="status">{copyStatus}</p>}
+      {error && <p role="alert" className="support-chat-error">{error}</p>}
+    </section>}
   </div>;
 }
 
-type InboxPage = TicketPage & { kind: 'guest' | 'account' };
+function GuestSetup({ restore, choose, onSignIn }: { restore: (page: InboxPage) => void; choose: (value: OpenTicket) => void; onSignIn: () => void }) {
+  const [recovering, setRecovering] = useState(false);
+  if (recovering) return <GuestRestore back={() => setRecovering(false)} ready={restore} />;
+  return <div className="support-chat">
+    <div className="support-chat-actions">
+      <button type="button" data-ui-action="secondary" onClick={() => setRecovering(true)}>У меня есть код</button>
+      <button type="button" data-ui-action="secondary" onClick={onSignIn}>Войти в аккаунт</button>
+    </div>
+    <NewTicketForm contact={emptyContact} showRecovery choose={choose} />
+  </div>;
+}
 
-function TicketInbox({ choose, onNew, onSignIn }: { choose: (ticket: SupportTicket) => void; onNew: () => void; onSignIn: () => void }) {
+function TicketInbox({ choose, onNew, onSignIn }: { choose: (value: OpenTicket) => void; onNew: (page: InboxPage) => void; onSignIn: () => void }) {
   const [page, setPage] = useState<InboxPage>();
   const [before, setBefore] = useState<number>();
   const [attempt, setAttempt] = useState(0);
@@ -172,7 +235,7 @@ function TicketInbox({ choose, onNew, onSignIn }: { choose: (ticket: SupportTick
     const controller = new AbortController();
     void support<InboxPage>(`/tickets${before ? `?before=${before}` : ''}`, controller.signal).then(result => {
       if (!controller.signal.aborted) setPage(previous => before && previous
-        ? { ...result, tickets: [...previous.tickets, ...result.tickets] } : result);
+        ? { ...previous, ...result, tickets: [...previous.tickets, ...result.tickets] } : result);
     }).catch(error => {
       if (controller.signal.aborted) return;
       if (error instanceof SupportError && error.code === 'SUPPORT_SESSION_REQUIRED') setNeedsSession(true);
@@ -181,19 +244,23 @@ function TicketInbox({ choose, onNew, onSignIn }: { choose: (ticket: SupportTick
     return () => controller.abort();
   }, [before, attempt]);
 
-  if (needsSession) return <GuestSetup onSignIn={onSignIn} ready={() => {
+  if (needsSession) return <GuestSetup onSignIn={onSignIn} choose={choose} restore={page => {
+    if (page.tickets[0]) { choose({ ticket: page.tickets[0], guest: true }); return; }
     setNeedsSession(false);
     setBefore(undefined);
-    setPage(undefined);
-    setAttempt(value => value + 1);
+    setPage(page);
   }} />;
 
+  if (page && !page.tickets.length && !error) return <div className="support-chat">
+    <NewTicketForm contact={page.kind === 'guest' ? page.contact ?? emptyContact : undefined}
+      showRecovery={page.kind === 'guest'} choose={choose} />
+  </div>;
+
   return <div className="support-chat">
-    {page && <button type="button" className="ny-button" data-ui-action="solid" onClick={onNew}>Новое обращение</button>}
+    {page && <button type="button" className="ny-button" data-ui-action="solid" onClick={() => onNew(page)}>Новое обращение</button>}
     {!page && !error && <p role="status">Загружаем обращения…</p>}
-    {page?.tickets.length === 0 && <p>Пока нет обращений.</p>}
     {!!page?.tickets.length && <ul className="support-chat-tickets" aria-label="Ваши обращения">
-      {page.tickets.map(ticket => <li key={ticket.id}><button type="button" data-ui-action="secondary" onClick={() => choose(ticket)}>
+      {page.tickets.map(ticket => <li key={ticket.id}><button type="button" data-ui-action="secondary" onClick={() => choose({ ticket, guest: page.kind === 'guest' })}>
         <strong>{ticket.subject}</strong><span>{ticket.ticketId} · {statuses[ticket.status]}</span>
       </button></li>)}
     </ul>}
@@ -203,11 +270,11 @@ function TicketInbox({ choose, onNew, onSignIn }: { choose: (ticket: SupportTick
     </button>}
     {error && <><p role="alert" className="support-chat-error">{error}</p><button type="button" data-ui-action="secondary"
       onClick={() => { setError(''); setAttempt(value => value + 1); }}>Повторить</button></>}
-    {page?.kind === 'guest' && <GuestRecoveryCode />}
+    {page?.kind === 'guest' && page.tickets.length > 0 && <GuestRecoveryCode />}
   </div>;
 }
 
-function Conversation({ ticket, back }: { ticket: SupportTicket; back: () => void }) {
+function Conversation({ ticket, guest, showRecovery, back }: OpenTicket & { back: () => void }) {
   const [status, setStatus] = useState(ticket.status);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [ready, setReady] = useState(false);
@@ -215,7 +282,7 @@ function Conversation({ ticket, back }: { ticket: SupportTicket; back: () => voi
   const path = `/tickets/${ticket.id}/messages`;
   const cursor = useRef(0);
   const refresh = useRef<() => void>(() => {});
-  const list = useRef<HTMLOListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const stickToEnd = useRef(true);
 
   useEffect(() => {
@@ -282,18 +349,23 @@ function Conversation({ ticket, back }: { ticket: SupportTicket; back: () => voi
     };
   }, [path]);
 
-  return <div className="support-chat">
-    <button type="button" data-ui-action="secondary" onClick={back}>К обращениям</button>
-    <div><h3>{ticket.subject}</h3><span>{ticket.ticketId} · {statuses[status]}</span></div>
-    {!ready && !error && <p role="status">Загружаем переписку…</p>}
-    {!!messages.length && <ol ref={list} role="log" aria-label="Переписка" className="support-chat-messages" tabIndex={0}
+  return <div className="support-chat support-chat-conversation">
+    <header className="support-chat-heading">
+      <div><h3>{ticket.subject}</h3><span aria-live="polite">{statuses[status]}</span><span className="support-chat-ticket-id">{ticket.ticketId}</span></div>
+      <button type="button" data-ui-action="secondary" onClick={back}>К обращениям</button>
+    </header>
+    {guest && <GuestRecoveryCode initiallyOpen={showRecovery} />}
+    <div ref={list} className="support-chat-history" tabIndex={0} role="region" aria-label="История переписки"
       onScroll={event => { const element = event.currentTarget; stickToEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight < 60; }}>
-      {messages.map(message => <li key={message.id} data-author={message.authorType === 'visitor' ? 'visitor' : 'support'}>
-        <div><strong>{message.authorName}</strong><time dateTime={message.createdAt}>{timeFormat.format(new Date(message.createdAt))}</time></div>
-        <p>{message.body}</p>
-      </li>)}
-    </ol>}
-    {error && <div><p role="alert" className="support-chat-error">{error}</p><button type="button" data-ui-action="secondary" onClick={() => refresh.current()}>Повторить</button></div>}
+      {!ready && !error && <p role="status">Загружаем переписку…</p>}
+      <ol role="log" aria-label="Переписка" className="support-chat-messages">
+        {messages.map(message => <li key={message.id} data-author={message.authorType === 'visitor' ? 'visitor' : message.authorType === 'system' ? 'system' : 'support'}>
+          {message.authorType !== 'system' && <div><strong>{message.authorName}</strong><time dateTime={message.createdAt}>{timeFormat.format(new Date(message.createdAt))}</time></div>}
+          <p>{message.body}</p>
+        </li>)}
+      </ol>
+      {error && <div><p role="alert" className="support-chat-error">{error}</p><button type="button" data-ui-action="secondary" onClick={() => refresh.current()}>Повторить</button></div>}
+    </div>
     {status === 'CLOSED' ? <p>Это обращение закрыто.</p> : ready && <SupportForm send={async ({ body }, clientMessageId, signal) => {
       await support(path, signal, { body, clientMessageId });
       if (!signal.aborted) refresh.current();
@@ -302,15 +374,13 @@ function Conversation({ ticket, back }: { ticket: SupportTicket; back: () => voi
 }
 
 export default function SupportChat({ onSignIn }: { onSignIn: () => void }) {
-  const [view, setView] = useState<'inbox' | 'new' | SupportTicket>('inbox');
+  const [view, setView] = useState<'inbox' | { page: InboxPage } | OpenTicket>('inbox');
   const back = () => setView('inbox');
-  if (view === 'inbox') return <TicketInbox choose={setView} onNew={() => setView('new')} onSignIn={onSignIn} />;
-  if (view === 'new') return <div className="support-chat">
+  if (view === 'inbox') return <TicketInbox choose={setView} onNew={page => setView({ page })} onSignIn={onSignIn} />;
+  if ('page' in view) return <div className="support-chat">
     <button type="button" data-ui-action="secondary" onClick={back}>К обращениям</button>
-    <SupportForm newTicket send={async ({ subject, body }, clientRequestId, signal) => {
-      const result = await support<{ ticket: SupportTicket }>('/tickets', signal, { subject, body, clientRequestId });
-      if (!signal.aborted) setView(result.ticket);
-    }} />
+    <NewTicketForm contact={view.page.kind === 'guest' ? view.page.contact ?? emptyContact : undefined}
+      showRecovery={view.page.kind === 'guest' && view.page.tickets.length === 0} choose={setView} />
   </div>;
-  return <Conversation key={view.id} ticket={view} back={back} />;
+  return <Conversation key={view.ticket.id} {...view} back={back} />;
 }

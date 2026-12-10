@@ -1,6 +1,21 @@
 /* The public landing page scrolls as a single column on phones. */
 #telecenter .ny-site [data-ui-action].mobile-only { display: none; }
 
+#telecenter .ny-site megapolis-support {
+  position: relative;
+  z-index: 45;
+}
+
+@media (max-width: 900px) {
+  #telecenter .ny-site:has(megapolis-support:defined) .ny-dock {
+    bottom: calc(max(var(--support-widget-inset, 24px), env(safe-area-inset-bottom)) + 60px);
+  }
+}
+
+@media (max-width: 600px) {
+  #telecenter .ny-site .ny-dock { --support-widget-inset: 12px; }
+}
+
 @media (max-width: 760px) {
   #telecenter:has(.ny-site) {
     scroll-padding-top: 8px;

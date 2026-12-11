@@ -1,19 +1,26 @@
 /* The public landing page scrolls as a single column on phones. */
 #telecenter .ny-site [data-ui-action].mobile-only { display: none; }
 
-#telecenter .ny-site megapolis-support {
-  position: relative;
-  z-index: 45;
+#telecenter .ny-site .footer-studio {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  max-width: 100%;
+  margin-inline-start: auto;
 }
 
-@media (max-width: 900px) {
-  #telecenter .ny-site:has(megapolis-support:defined) .ny-dock {
-    bottom: calc(max(var(--support-widget-inset, 24px), env(safe-area-inset-bottom)) + 60px);
-  }
+#telecenter .ny-site .footer-studio-logo {
+  display: block;
+  width: clamp(128px, 15vw, 212px);
+  max-width: 100%;
+  height: auto;
 }
 
-@media (max-width: 600px) {
-  #telecenter .ny-site .ny-dock { --support-widget-inset: 12px; }
+#telecenter .ny-site .footer-studio megapolis-support[hidden] { display: none; }
+
+@media (max-width: 700px) {
+  #telecenter .ny-site .footer-studio { margin-inline-start: 0; }
 }
 
 @media (max-width: 760px) {

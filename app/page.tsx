@@ -1,6 +1,6 @@
 'use client';
 import brandWordmark from '@/lib/assets/brand-invitro-ru.svg?url';
-import {createElement,useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Play,Square,Tv,Ticket,Mail,Music2,Gamepad2} from 'lucide-react';
 import {useEvent} from '@/components/event/use-event';
 import {DEFAULT_RADIO_URL} from '@/lib/event/config';
@@ -40,7 +40,8 @@ import './mobile.css';
 import Ticket3D from '@/components/ticket-3d';
 import SubmissionSignIn from '@/components/submission-sign-in';
 import SnowLayer from '@/components/snow-layer';
-type SupportWidgetElement = HTMLElement & { refreshSession?: () => void };
+import FooterSupport from '@/components/footer-support';
+import megapolisLogo from '@/lib/assets/megapolis-media.svg?url';
 const organizerEmail = 'HR2@invitro.ru';
 
 function OrganizerContactDetails() {
@@ -83,10 +84,6 @@ function OrganizerContactDetails() {
 
 export default function Home(){const {config,mode,scene,preview}=useEvent();const [ballMotion,,motionReady]=useBallMotion();const dock=useRef<HTMLElement>(null),mixFrame=useRef(0),startingRadio=useRef(false);const [profile,setProfile]=useState<Participant|null>(null),[panel,setPanel]=useState(''),[playing,setPlaying]=useState(false),[sound,setSound]=useState(false),[radioBlocked,setRadioBlocked]=useState(false),[radioConnecting,setRadioConnecting]=useState(false),[notice,setNotice]=useState(''),[stats,setStats]=useState<Stats|null>(null),[requested,setRequested]=useState(false),[busy,setBusy]=useState(false);const audio=useRef<HTMLAudioElement>(null),video=useRef<HTMLVideoElement>(null),requestId=useRef(''),tuningTimer=useRef<ReturnType<typeof setTimeout>|null>(null),cancelTuning=useRef<(()=>void)|null>(null),audioGeneration=useRef(0);
 useEffect(()=>installRadioAudioUnlock(),[]);
-const participantId = profile?.id;
-useEffect(()=>{
- document.querySelector<SupportWidgetElement>('megapolis-support')?.refreshSession?.();
-},[participantId]);
 useEffect(()=>{
  const background=()=>{if(document.hidden&&audio.current&&!audio.current.paused){cancelAnimationFrame(mixFrame.current);audio.current.volume=1}};
  document.addEventListener('visibilitychange',background);return()=>document.removeEventListener('visibilitychange',background);
@@ -95,7 +92,6 @@ useEffect(()=>{
  const el=dock.current,site=el?.closest<HTMLElement>('.ny-site');if(!el||!site)return;
  const measure=()=>{const reserve=el.getBoundingClientRect().height+(parseFloat(getComputedStyle(el).bottom)||0)+8;site.style.setProperty('--kv-dock-reserve',Math.ceil(reserve)+'px')};
  measure();const observer=new ResizeObserver(measure);observer.observe(el);window.addEventListener('resize',measure);
- void customElements.whenDefined('megapolis-support').then(()=>{if(el.isConnected)measure()});
  return()=>{observer.disconnect();window.removeEventListener('resize',measure);};
 },[]);
 useEffect(()=>{void api().then(setProfile).catch(()=>{});return subscribeStats(setStats,()=>{})},[]);
@@ -220,6 +216,10 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
     </Dialog>
     <a data-ui-action="secondary" href="#home">Наверх</a>
   </div>
+  <div className="footer-studio">
+    <FooterSupport participantId={profile?.id}/>
+    <img className="footer-studio-logo" src={megapolisLogo} alt="Мегаполис Медиа" width="260" height="55"/>
+  </div>
 </footer></main>
 <aside ref={dock} className="ny-dock" aria-label="Управление эфиром">{mode!=='live'&&scene.blocks.radio&&<button data-ui-action="solid" onClick={()=>void toggleRadio()} aria-label={playing?'Остановить радио':radioBlocked?'Включить звук радио':'Включить радио'}>{playing?<Square size={19}/>:<Play size={19}/>}<span className="ui-full-label">{radioConnecting?'Настройка':playing?'Стоп':radioBlocked?'Включить звук':'Радио'}</span><span className="ui-short-label" aria-hidden="true">{playing?'Стоп':radioBlocked?'Звук':'Радио'}</span></button>}{(playing||radioConnecting)&&scene.blocks.radio&&mode!=='live'&&<div className="ny-dock-track"><img src="/favicon.svg" alt=""/><span>ИНВИТРО FM<small>{radioConnecting?'Подключение…':'В эфире'}</small></span></div>}<button data-ui-action="secondary" aria-label="Мой билет" onClick={()=>setPanel('account')}><Ticket size={19}/><span>Мой билет</span></button>
  {scene.blocks.games&&<a data-ui-action="secondary" className="mobile-only" href="#games"><Gamepad2 size={19}/><span>Игры</span></a>}
@@ -240,6 +240,4 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
       :<ParticipantPanel profile={profile} onChange={setProfile} onWalk={()=>{setPanel('');document.getElementById('games')?.scrollIntoView({behavior:'smooth'})}}/>}
   </DialogContent>
 </Dialog>
-<script type="module" async src="https://help.megapolis.media/websites/widget/v1.js" />
-{createElement('megapolis-support', {'header-color':'#005563'})}
 </div>}

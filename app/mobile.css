@@ -3,18 +3,7 @@
 
 #telecenter .ny-site .footer-studio {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 16px;
-  max-width: 100%;
   margin-inline-start: auto;
-}
-
-#telecenter .ny-site .footer-studio-logo {
-  display: block;
-  width: clamp(128px, 15vw, 212px);
-  max-width: 100%;
-  height: auto;
 }
 
 #telecenter .ny-site .footer-studio megapolis-support[hidden] { display: none; }

@@ -3,6 +3,7 @@ import brandWordmark from '@/lib/assets/brand-invitro-ru.svg?url';
 import {createElement,useEffect,useRef,useState} from 'react';
 import {Play,Square,Tv,Ticket,Mail,Music2,Gamepad2} from 'lucide-react';
 import {useEvent} from '@/components/event/use-event';
+import {DEFAULT_RADIO_URL} from '@/lib/event/config';
 import Television,{Winners} from '@/components/event/television';
 import './event.css';
 import PromoTelevision from '@/components/promo-television';
@@ -80,7 +81,6 @@ function OrganizerContactDetails() {
   </>;
 }
 
-const RADIO_STREAM='https://m1m128.hostingradio.ru:8074/invitro.m1m128.mp3';
 export default function Home(){const {config,mode,scene,preview}=useEvent();const [ballMotion,,motionReady]=useBallMotion();const dock=useRef<HTMLElement>(null),mixFrame=useRef(0),startingRadio=useRef(false);const [profile,setProfile]=useState<Participant|null>(null),[panel,setPanel]=useState(''),[playing,setPlaying]=useState(false),[sound,setSound]=useState(false),[radioBlocked,setRadioBlocked]=useState(false),[radioConnecting,setRadioConnecting]=useState(false),[notice,setNotice]=useState(''),[stats,setStats]=useState<Stats|null>(null),[requested,setRequested]=useState(false),[busy,setBusy]=useState(false);const audio=useRef<HTMLAudioElement>(null),video=useRef<HTMLVideoElement>(null),requestId=useRef(''),tuningTimer=useRef<ReturnType<typeof setTimeout>|null>(null),cancelTuning=useRef<(()=>void)|null>(null),audioGeneration=useRef(0);
 useEffect(()=>installRadioAudioUnlock(),[]);
 const participantId = profile?.id;
@@ -125,7 +125,7 @@ function startRadio(){
  const generation=++audioGeneration.current;startingRadio.current=true;endTuning();cancelAnimationFrame(mixFrame.current);setRadioConnecting(true);setRadioBlocked(false);setNotice('');
  const ready=prepareRadioAudio(); // resume Web Audio inside the gesture, alongside HTML playback
  document.querySelectorAll('audio').forEach(a=>{if(a!==player)a.pause()});if(video.current)video.current.muted=true;setSound(false);
- const stream=config.radioUrl||RADIO_STREAM;
+ const stream=config.radioUrl||DEFAULT_RADIO_URL;
  if(player.getAttribute('src')!==stream||player.error){player.src=stream;player.load()}
  player.muted=false;player.volume=1;
  const attempt=player.play(); // Keep the media call inside the listener's gesture.

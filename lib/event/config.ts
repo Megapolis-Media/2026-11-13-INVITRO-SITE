@@ -7,9 +7,13 @@ export type Scene={blocks:Record<Block,boolean>;title:string;intro:string;mediaT
 export type Winner={ticket:number;name:string;agglomeration:string;prize:string;avatar:string;place:number};
 export type EventConfig={mode:Phase;scheduleEnabled:boolean;liveAt:string;afterAt:string;opener:string;liveUrl:string;replayUrl:string;radioUrl:string;scenes:Record<Phase,Scene>;winners:Winner[]};
 const scene=(mode:Phase):Scene=>({blocks:{hero:true,radio:mode!=='live',promo:true,games:mode!=='live',orders:mode!=='live',tickets:true,winners:mode==='after'},title:'НОВОГОДНИЙ\nТЕЛЕЦЕНТР',intro:mode==='before'?'По волнам большого телевидения':mode==='live'?'вы в эфире.\nМы вместе.':'Праздник продолжается.',mediaTitle:mode==='before'?'ВСТРЕТИМСЯ\n23 ДЕКАБРЯ':mode==='live'?'ПРЯМОЙ\nЭФИР':'ЭТО БЫЛО\nВМЕСТЕ',mediaText:mode==='before'?'Ровно в 12:00 МСК встречаемся в традиционном новогоднем эфире! В программе — неожиданные гости, поздравления, приветы и, конечно, Новогодняя лотерея. Кто знает, может, счастливый билет уже у вас?':mode==='live'?'Смотрите шоу и передавайте приветы.':'Смотрите повтор. Вспоминайте лучшие моменты.',radioTitle:'ИНВИТРО FM',radioText:'Наше новогоднее радио снова в эфире! На ИНВИТРО FM звучат любимые хиты, поздравления от управляющей команды и приветы от коллег. Настраивайтесь на праздничную волну!',gamesTitle:'ЗИМНИЕ ИГРЫ',ordersTitle:'СТОЛ ЗАКАЗОВ',ordersText:'Закажите песню для коллег в эфире ИНВИТРО FM.',ticketTitle:'Билет — ваш.\nДальше — шоу.',ticketText:''});
-export const defaultConfig:EventConfig={mode:'before',scheduleEnabled:false,liveAt:'2026-12-23T12:00:00+03:00',afterAt:'2026-12-23T15:00:00+03:00',opener:'https://d2ol7oe51mr4n9.cloudfront.net/user_3JjVf2L0YgtzquO5jhpkfXv0KBF/c5405509-6f3b-4177-aea1-3c4a814156c2.mp4',liveUrl:'',replayUrl:'',radioUrl:'https://m1m128.hostingradio.ru:8074/invitro.m1m128.mp3',scenes:{before:scene('before'),live:scene('live'),after:scene('after')},winners:[]};
-// Saved drafts can still contain the original default copy.
-export function updateSceneCopy(config: EventConfig): EventConfig {
+export const DEFAULT_RADIO_URL = 'https://m1m128.hostingradio.ru/invitro.m1m128.mp3';
+export const defaultConfig:EventConfig={mode:'before',scheduleEnabled:false,liveAt:'2026-12-23T12:00:00+03:00',afterAt:'2026-12-23T15:00:00+03:00',opener:'https://d2ol7oe51mr4n9.cloudfront.net/user_3JjVf2L0YgtzquO5jhpkfXv0KBF/c5405509-6f3b-4177-aea1-3c4a814156c2.mp4',liveUrl:'',replayUrl:'',radioUrl:DEFAULT_RADIO_URL,scenes:{before:scene('before'),live:scene('live'),after:scene('after')},winners:[]};
+
+export function updateSavedConfig(config: EventConfig): EventConfig {
+  if (config.radioUrl === 'https://m1m128.hostingradio.ru:8074/invitro.m1m128.mp3') {
+    config.radioUrl = DEFAULT_RADIO_URL;
+  }
   for (const phase of phases) {
     const current = config.scenes[phase];
     const defaults = defaultConfig.scenes[phase];

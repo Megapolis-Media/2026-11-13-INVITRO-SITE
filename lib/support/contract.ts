@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { recoveryCodePattern, supportTopics } from './fields';
 
 export const ticket = z.object({
   id: z.number().int().positive().safe(),
   ticketId: z.string().max(80),
   subject: z.string().max(300),
   status: z.enum(['NEW', 'IN_PROGRESS', 'CLOSED']),
+  createdAt: z.string().datetime(),
 });
 
 export const message = z.object({
@@ -31,21 +31,15 @@ export const messagePage = z.object({
 });
 
 export const newTicket = z.object({
-  subject: z.enum(supportTopics),
-  body: z.string().trim().min(1).max(4000),
+  subject: z.enum(['Технический вопрос', 'Общий вопрос']),
+  body: z.string().trim().min(1).max(12_000),
   clientRequestId: z.string().uuid(),
 }).strict();
 
-export const recoveryCode = z.string().trim().toUpperCase().regex(new RegExp(`^${recoveryCodePattern}$`));
+export const recoveryCode = z.string().trim().toUpperCase().regex(/^[A-HJ-NP-Z2-9]{4}$/);
 export const recoveryDetails = z.object({ recoveryCode, expiresAt: z.string().datetime() });
 
 export const newMessage = z.object({
   body: newTicket.shape.body,
   clientMessageId: z.string().uuid(),
 }).strict();
-
-export type SupportTicket = z.infer<typeof ticket>;
-export type SupportMessage = z.infer<typeof message>;
-export type TicketPage = z.infer<typeof ticketPage>;
-export type MessagePage = z.infer<typeof messagePage>;
-export type RecoveryDetails = z.infer<typeof recoveryDetails>;

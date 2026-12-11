@@ -1,8 +1,9 @@
 'use client';
 import brandWordmark from '@/lib/assets/brand-invitro-ru.svg?url';
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {createElement,useEffect,useRef,useState} from 'react';
 import {Play,Square,Tv,Ticket,Mail,Music2,Gamepad2} from 'lucide-react';
 import {useEvent} from '@/components/event/use-event';
+import {DEFAULT_RADIO_URL} from '@/lib/event/config';
 import Television,{Winners} from '@/components/event/television';
 import './event.css';
 import PromoTelevision from '@/components/promo-television';
@@ -39,7 +40,7 @@ import './mobile.css';
 import Ticket3D from '@/components/ticket-3d';
 import SubmissionSignIn from '@/components/submission-sign-in';
 import SnowLayer from '@/components/snow-layer';
-const SupportChat = lazy(() => import('@/components/support-chat'));
+type SupportWidgetElement = HTMLElement & { refreshSession?: () => void };
 const organizerEmail = 'HR2@invitro.ru';
 
 function OrganizerContactDetails() {
@@ -80,11 +81,12 @@ function OrganizerContactDetails() {
   </>;
 }
 
-const RADIO_STREAM='https://m1m128.hostingradio.ru:8074/invitro.m1m128.mp3';
 export default function Home(){const {config,mode,scene,preview}=useEvent();const [ballMotion,,motionReady]=useBallMotion();const dock=useRef<HTMLElement>(null),mixFrame=useRef(0),startingRadio=useRef(false);const [profile,setProfile]=useState<Participant|null>(null),[panel,setPanel]=useState(''),[playing,setPlaying]=useState(false),[sound,setSound]=useState(false),[radioBlocked,setRadioBlocked]=useState(false),[radioConnecting,setRadioConnecting]=useState(false),[notice,setNotice]=useState(''),[stats,setStats]=useState<Stats|null>(null),[requested,setRequested]=useState(false),[busy,setBusy]=useState(false);const audio=useRef<HTMLAudioElement>(null),video=useRef<HTMLVideoElement>(null),requestId=useRef(''),tuningTimer=useRef<ReturnType<typeof setTimeout>|null>(null),cancelTuning=useRef<(()=>void)|null>(null),audioGeneration=useRef(0);
 useEffect(()=>installRadioAudioUnlock(),[]);
-const supportButton = useRef<HTMLButtonElement>(null);
-const restoreSupportFocus = useRef(false);
+const participantId = profile?.id;
+useEffect(()=>{
+ document.querySelector<SupportWidgetElement>('megapolis-support')?.refreshSession?.();
+},[participantId]);
 useEffect(()=>{
  const background=()=>{if(document.hidden&&audio.current&&!audio.current.paused){cancelAnimationFrame(mixFrame.current);audio.current.volume=1}};
  document.addEventListener('visibilitychange',background);return()=>document.removeEventListener('visibilitychange',background);
@@ -93,6 +95,7 @@ useEffect(()=>{
  const el=dock.current,site=el?.closest<HTMLElement>('.ny-site');if(!el||!site)return;
  const measure=()=>{const reserve=el.getBoundingClientRect().height+(parseFloat(getComputedStyle(el).bottom)||0)+8;site.style.setProperty('--kv-dock-reserve',Math.ceil(reserve)+'px')};
  measure();const observer=new ResizeObserver(measure);observer.observe(el);window.addEventListener('resize',measure);
+ void customElements.whenDefined('megapolis-support').then(()=>{if(el.isConnected)measure()});
  return()=>{observer.disconnect();window.removeEventListener('resize',measure);};
 },[]);
 useEffect(()=>{void api().then(setProfile).catch(()=>{});return subscribeStats(setStats,()=>{})},[]);
@@ -122,7 +125,7 @@ function startRadio(){
  const generation=++audioGeneration.current;startingRadio.current=true;endTuning();cancelAnimationFrame(mixFrame.current);setRadioConnecting(true);setRadioBlocked(false);setNotice('');
  const ready=prepareRadioAudio(); // resume Web Audio inside the gesture, alongside HTML playback
  document.querySelectorAll('audio').forEach(a=>{if(a!==player)a.pause()});if(video.current)video.current.muted=true;setSound(false);
- const stream=config.radioUrl||RADIO_STREAM;
+ const stream=config.radioUrl||DEFAULT_RADIO_URL;
  if(player.getAttribute('src')!==stream||player.error){player.src=stream;player.load()}
  player.muted=false;player.volume=1;
  const attempt=player.play(); // Keep the media call inside the listener's gesture.
@@ -207,7 +210,6 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
   <img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/>
   <span>НОВОГОДНИЙ ТЕЛЕЦЕНТР<br/>23 декабря · 12:00 МСК</span>
   <div className="footer-contacts">
-    <button ref={supportButton} data-ui-action="secondary" onClick={()=>{restoreSupportFocus.current=true;setPanel('support')}}>Техническая поддержка</button>
     <Dialog>
       <DialogTrigger asChild>
         <button type="button" data-ui-action="secondary">Команда организаторов</button>
@@ -224,24 +226,20 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
  {scene.blocks.promo&&<a data-ui-action="secondary" href="#promo"><Tv size={19}/><span>Эфир</span></a>}</aside>
 {notice&&<div className="ny-notice" role="status">{notice}<button data-ui-action="icon" aria-label="Закрыть уведомление" onClick={()=>setNotice('')}>×</button></div>}
 <Dialog open={!!panel} onOpenChange={o=>{if(!o)setPanel('')}}>
-  <DialogContent className={`ny-modal${panel==='support'?' support-modal':''}`} onOpenAutoFocus={event=>{
-    if (panel!=='support' && panelTitle.current && matchMedia('(max-width: 760px), (pointer: coarse)').matches) {
+  <DialogContent className="ny-modal" onOpenAutoFocus={event=>{
+    if (panelTitle.current && matchMedia('(max-width: 760px), (pointer: coarse)').matches) {
       event.preventDefault();
       panelTitle.current.focus({preventScroll:true});
     }
-  }} onCloseAutoFocus={event=>{
-    if (!restoreSupportFocus.current) return;
-    restoreSupportFocus.current=false;
-    if (supportButton.current) { event.preventDefault(); supportButton.current.focus(); }
   }}>
-    <DialogTitle ref={panelTitle} tabIndex={-1}>{panel==='support'?'Техническая поддержка':panel==='greeting'?'Привет в эфир':'Ваш билет'}</DialogTitle>
-    {panel==='support'&&<DialogDescription className="sr-only">Создайте обращение или откройте переписку.</DialogDescription>}
+    <DialogTitle ref={panelTitle} tabIndex={-1}>{panel==='greeting'?'Привет в эфир':'Ваш билет'}</DialogTitle>
     {panel==='greeting'&&profile&&<DialogDescription>Поздравьте коллег — редактор передаст ваши слова в эфир.</DialogDescription>}
     {panel==='account'&&!profile&&<DialogDescription>Войдите по адресу корпоративной электронной почты. После регистрации вы сразу получите первый лотерейный билет.</DialogDescription>}
-    {panel==='support'?<Suspense fallback={<p role="status">Открываем чат поддержки…</p>}><SupportChat key={profile?.id ?? 'guest'} onSignIn={()=>setPanel('account')}/></Suspense>
-      :panel!=='account'&&!profile?<SubmissionSignIn onSignIn={()=>setPanel('account')} message="Чтобы передать привет коллегам, войдите в «Мой билет»" buttonLabel="Мой билет" pulse/>
+    {panel!=='account'&&!profile?<SubmissionSignIn onSignIn={()=>setPanel('account')} message="Чтобы передать привет коллегам, войдите в «Мой билет»" buttonLabel="Мой билет" pulse/>
       :panel==='greeting'&&profile?<GuestGreeting profile={profile}/>
       :<ParticipantPanel profile={profile} onChange={setProfile} onWalk={()=>{setPanel('');document.getElementById('games')?.scrollIntoView({behavior:'smooth'})}}/>}
   </DialogContent>
 </Dialog>
+<script type="module" async src="https://help.megapolis.media/websites/widget/v1.js" />
+{createElement('megapolis-support', {'header-color':'#005563'})}
 </div>}

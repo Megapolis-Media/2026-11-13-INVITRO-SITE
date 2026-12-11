@@ -41,7 +41,6 @@ import Ticket3D from '@/components/ticket-3d';
 import SubmissionSignIn from '@/components/submission-sign-in';
 import SnowLayer from '@/components/snow-layer';
 import FooterSupport from '@/components/footer-support';
-import megapolisLogo from '@/lib/assets/megapolis-media.svg?url';
 const organizerEmail = 'HR2@invitro.ru';
 
 function OrganizerContactDetails() {
@@ -216,7 +215,6 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
   </div>
   <div className="footer-studio">
     <FooterSupport participantId={profile?.id}/>
-    <img className="footer-studio-logo" src={megapolisLogo} alt="Мегаполис Медиа" width="260" height="55"/>
   </div>
 </footer></main>
 <aside ref={dock} className="ny-dock" aria-label="Управление эфиром">{mode!=='live'&&scene.blocks.radio&&<button data-ui-action="solid" onClick={()=>void toggleRadio()} aria-label={playing?'Остановить радио':radioBlocked?'Включить звук радио':'Включить радио'}>{playing?<Square size={19}/>:<Play size={19}/>}<span className="ui-full-label">{radioConnecting?'Настройка':playing?'Стоп':radioBlocked?'Включить звук':'Радио'}</span><span className="ui-short-label" aria-hidden="true">{playing?'Стоп':radioBlocked?'Звук':'Радио'}</span></button>}{(playing||radioConnecting)&&scene.blocks.radio&&mode!=='live'&&<div className="ny-dock-track"><img src="/favicon.svg" alt=""/><span>ИНВИТРО FM<small>{radioConnecting?'Подключение…':'В эфире'}</small></span></div>}<button data-ui-action="secondary" aria-label="Мой билет" onClick={()=>setPanel('account')}><Ticket size={19}/><span>Мой билет</span></button>

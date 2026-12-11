@@ -19,10 +19,6 @@
 
 #telecenter .ny-site .footer-studio megapolis-support[hidden] { display: none; }
 
-@media (max-width: 700px) {
-  #telecenter .ny-site .footer-studio { margin-inline-start: 0; }
-}
-
 @media (max-width: 760px) {
   #telecenter:has(.ny-site) {
     scroll-padding-top: 8px;
@@ -206,8 +202,6 @@
   }
   #telecenter .ny-site .ny-dock > [data-ui-action] { padding-inline: 2px; min-width: 0; min-height: 48px; }
   #telecenter .ny-site .ny-dock > .mobile-only { display: flex; }
-  #telecenter .ny-site .ny-footer .footer-contacts { display: grid; width: 100%; grid-template-columns: 1fr; }
-  #telecenter .ny-site .ny-footer .footer-contacts [data-ui-action] { width: 100%; }
   #telecenter #games .studio-card-copy { min-width: 0; padding: 12px; }
   #telecenter #games .studio-card-copy > [data-ui-action] { width: 100%; white-space: normal; line-height: 1.2; }
 }

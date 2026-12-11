@@ -204,7 +204,6 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
 </div>
 <footer id="contacts" className="ny-footer">
   <img className="brand-wordmark" src={brandWordmark} alt="ИНВИТРО" width="1018" height="150"/>
-  <span>НОВОГОДНИЙ ТЕЛЕЦЕНТР<br/>23 декабря · 12:00 МСК</span>
   <div className="footer-contacts">
     <Dialog>
       <DialogTrigger asChild>
@@ -214,7 +213,6 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
         <OrganizerContactDetails/>
       </DialogContent>
     </Dialog>
-    <a data-ui-action="secondary" href="#home">Наверх</a>
   </div>
   <div className="footer-studio">
     <FooterSupport participantId={profile?.id}/>

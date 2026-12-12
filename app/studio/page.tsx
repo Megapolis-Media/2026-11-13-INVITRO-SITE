@@ -17,11 +17,10 @@ export default function Studio(){
       <form className="inbox-login" onSubmit={e=>{
         e.preventDefault();
         const form=new FormData(e.currentTarget);
-        setAuthorization(studioAuthorization(String(form.get('username')),String(form.get('password'))));
+        setAuthorization(studioAuthorization(String(form.get('password'))));
       }}>
-        <input name="username" aria-label="Логин" autoComplete="username" placeholder="Логин" maxLength={100}/>
-        <input name="password" aria-label="Пароль или ключ команды" type="password" autoComplete="current-password" placeholder="Пароль или ключ команды" required maxLength={512}/>
-        <button data-ui-action="solid">Открыть пульт</button>
+        <input name="password" aria-label="Пароль" type="password" autoComplete="current-password" placeholder="Пароль" required maxLength={512}/>
+        <button data-ui-action="solid">Войти</button>
       </form>
     </>}
   </main>;

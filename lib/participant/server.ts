@@ -8,8 +8,11 @@ export const settings=()=>env as unknown as MailSettings&{DB:D1Database,MEDIA:R2
 export function hasStudioAccess(req:Request) {
   const {STUDIO_ACCESS_TOKEN,STUDIO_LOGIN,STUDIO_PASSWORD}=settings();
   const actual=req.headers.get('authorization');
-  if(STUDIO_ACCESS_TOKEN && actual===studioAuthorization('',STUDIO_ACCESS_TOKEN))return true;
-  return Boolean(STUDIO_LOGIN && STUDIO_PASSWORD && actual===studioAuthorization(STUDIO_LOGIN,STUDIO_PASSWORD));
+  if (STUDIO_ACCESS_TOKEN && (actual === studioAuthorization(STUDIO_ACCESS_TOKEN) ||
+      actual === `Bearer ${STUDIO_ACCESS_TOKEN}`)) return true;
+  if (!STUDIO_PASSWORD) return false;
+  return actual === studioAuthorization(STUDIO_PASSWORD) ||
+    Boolean(STUDIO_LOGIN && actual === studioAuthorization(STUDIO_PASSWORD, STUDIO_LOGIN));
 }
 export function db(){const d=settings().DB;if(!d)throw new Error('Сервис временно недоступен. Попробуйте позже.');return d}
 export const hash=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(b=>b.toString(16).padStart(2,'0')).join('');

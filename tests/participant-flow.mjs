@@ -229,6 +229,17 @@ try{
  assert.equal((await broadcast({...postcard,template:'space-new-year'})).value.delivery,'queued');
  assert.equal((await studioRoute.GET(new Request('https://test.invalid/api/studio'))).status,403,'Queue is not public');
  bindings.STUDIO_ACCESS_TOKEN='test-editor';
+ bindings.STUDIO_LOGIN='test-user';
+ bindings.STUDIO_PASSWORD='Тестовый пароль 2026';
+ const {studioAuthorization}=await import(pathToFileURL(path.join(dir,'studio-auth.mjs')).href);
+ const studioStatus=async authorization=>(await studioRoute.GET(new Request('https://test.invalid/api/studio',{
+  headers:{Authorization:authorization}
+ }))).status;
+ assert.equal(await studioStatus(studioAuthorization(bindings.STUDIO_PASSWORD)),200,'Studio password works without a username');
+ assert.equal(await studioStatus(studioAuthorization(bindings.STUDIO_ACCESS_TOKEN)),200,'Team password works in the same form');
+ assert.equal(await studioStatus(studioAuthorization(bindings.STUDIO_PASSWORD,bindings.STUDIO_LOGIN)),200,'Existing Basic API clients still work');
+ assert.equal(await studioStatus(studioAuthorization('wrong')),403,'Wrong password stays unauthorized');
+ assert.equal(await studioStatus(studioAuthorization('',bindings.STUDIO_LOGIN)),403,'A username alone is insufficient');
  const studio=await studioRoute.GET(new Request('https://test.invalid/api/studio',{headers:{Authorization:'Bearer test-editor'}}));
  assert.equal(studio.status,200);
  const studioData=await studio.json();

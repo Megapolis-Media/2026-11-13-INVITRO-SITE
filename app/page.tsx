@@ -41,6 +41,7 @@ import Ticket3D from '@/components/ticket-3d';
 import SubmissionSignIn from '@/components/submission-sign-in';
 import SnowLayer from '@/components/snow-layer';
 import FooterSupport from '@/components/footer-support';
+import Metrika from '@/components/metrika';
 const organizerEmail = 'HR2@invitro.ru';
 
 function OrganizerContactDetails() {
@@ -213,7 +214,7 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
       </DialogContent>
     </Dialog>
   </div>
-  <div className="footer-studio">
+  <div className="footer-studio ym-hide-content">
     <FooterSupport participantId={profile?.id}/>
   </div>
 </footer></main>
@@ -222,7 +223,7 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
  {scene.blocks.promo&&<a data-ui-action="secondary" href="#promo"><Tv size={19}/><span>Эфир</span></a>}</aside>
 {notice&&<div className="ny-notice" role="status">{notice}<button data-ui-action="icon" aria-label="Закрыть уведомление" onClick={()=>setNotice('')}>×</button></div>}
 <Dialog open={!!panel} onOpenChange={o=>{if(!o)setPanel('')}}>
-  <DialogContent className="ny-modal" onOpenAutoFocus={event=>{
+  <DialogContent className="ny-modal ym-hide-content" onOpenAutoFocus={event=>{
     if (panelTitle.current && matchMedia('(max-width: 760px), (pointer: coarse)').matches) {
       event.preventDefault();
       panelTitle.current.focus({preventScroll:true});
@@ -236,4 +237,5 @@ return <div className={'ny-site '+(!scene.blocks.hero?'without-hero':'')} data-b
       :<ParticipantPanel profile={profile} onChange={setProfile} onWalk={()=>{setPanel('');document.getElementById('games')?.scrollIntoView({behavior:'smooth'})}}/>}
   </DialogContent>
 </Dialog>
+<Metrika/>
 </div>}

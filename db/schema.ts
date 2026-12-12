@@ -29,3 +29,10 @@ export const supportGuestRate = sqliteTable('support_guest_rate', {
 export const cancelledTickets=sqliteTable('cancelled_tickets',{
  id:integer('id').primaryKey(),created:integer('created').notNull()
 });
+
+export const metrikaSettings = sqliteTable('metrika_settings', {
+  id: integer('id').primaryKey().notNull(),
+  counterId: text('counter_id').notNull(),
+  enabled: integer('enabled').notNull(),
+  webvisor: integer('webvisor').notNull(),
+});

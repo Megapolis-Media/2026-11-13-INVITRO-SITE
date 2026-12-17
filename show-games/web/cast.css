@@ -10,7 +10,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, .cast-page { margin: 0; background: transparent; overflow: hidden; }
-.cast-page { color: #fff; min-height: 100svh; }
+.cast-page { color: #fff; min-height: 100vh; min-height: 100svh; }
 .cast-placement { position: fixed; display: grid; }
 .cast-third { inset-block: 0; width: 33.3333%; padding: 2.3vh 1.7vw; place-items: center; }
 .cast-third[data-side=left] { left: 0; }
@@ -49,7 +49,7 @@ html, .cast-page { margin: 0; background: transparent; overflow: hidden; }
 }
 .cast-answer-text { overflow-wrap: anywhere; }
 .cast-closed .cast-answer-text { width: 44%; border-top: 1px solid #8fc4d166; }
-.cast-third .cast-answers:has(:nth-child(9)) .cast-answer { font-size: clamp(.58rem, min(1.23vw, 2.38vh), 1.45rem); }
+.cast-answers-dense .cast-answer { font-size: clamp(.58rem, min(1.23vw, 2.38vh), 1.45rem); }
 .cast-strike {
   position: absolute; inset: .28rem;
   display: grid; place-content: center; justify-items: center; gap: .12em;

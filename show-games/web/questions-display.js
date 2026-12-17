@@ -13,6 +13,7 @@ function renderAnswers(state) {
   if (key === signature) return;
   signature = key;
   question.textContent = state.question;
+  answers.classList.toggle('cast-answers-dense', state.answers.length >= 9);
   answers.replaceChildren(...state.answers.map((answer, index) => {
     const item = element('li', 'cast-answer');
     item.append(element('span', 'cast-index', String(index + 1)));

@@ -1,27 +1,26 @@
 import { connect, element, numbers, showMessage } from './shared.js';
 import { sendCommand } from '/broadcast.js';
 
-const board = document.querySelector('#board');
-const counter = document.querySelector('#counter');
-const connection = document.querySelector('#connection');
-const actionError = document.querySelector('#action-error');
-const playMode = document.querySelector('#play-mode');
-const editMode = document.querySelector('#edit-mode');
-const editHint = document.querySelector('#edit-hint');
-const reset = document.querySelector('#reset');
-const resetDialog = document.querySelector('#reset-dialog');
-const cardDialog = document.querySelector('#card-dialog');
-const picture = document.querySelector('#image');
-const preview = document.querySelector('#preview');
-const text = document.querySelector('#text');
-const editError = document.querySelector('#edit-error');
-const save = document.querySelector('#save');
-const cancelEdit = document.querySelector('#cancel-edit');
-const sideSelect = document.querySelector('#side');
-const visibility = document.querySelector('#visibility');
+const get = id => document.getElementById('grid-' + id);
+const board = get('board');
+const counter = get('counter');
+const connection = get('connection');
+const actionError = get('action-error');
+const playMode = get('play-mode');
+const editMode = get('edit-mode');
+const editHint = get('edit-hint');
+const reset = get('reset');
+const resetDialog = get('reset-dialog');
+const cardDialog = get('card-dialog');
+const picture = get('image');
+const preview = get('preview');
+const text = get('text');
+const editError = get('edit-error');
+const save = get('save');
+const cancelEdit = get('cancel-edit');
+const sideSelect = get('side');
 let cards = [];
 let side = 'right';
-let visible = true;
 let connected = false;
 let editing = false;
 let busy = false;
@@ -48,9 +47,8 @@ function render() {
   reset.disabled = !connected || !opened || busy;
   save.disabled = !connected || busy || cards[selectedCard?.id - 1]?.open === true;
   cancelEdit.disabled = busy;
-  sideSelect.disabled = visibility.disabled = !connected || busy;
+  sideSelect.disabled = !connected || busy;
   sideSelect.value = side;
-  visibility.textContent = visible ? 'Скрыть оверлей' : 'Показать оверлей';
   connection.textContent = connected ? 'Пульт подключён' : 'Подключение к игре…';
   connection.dataset.online = String(connected);
   for (const [index, tile] of tiles.entries()) {
@@ -91,7 +89,7 @@ function setMode(value) {
 
 function editCard(card) {
   selectedCard = card;
-  document.querySelector('#card-title').textContent = `Карточка ${card.id}`;
+  get('card-title').textContent = `Карточка ${card.id}`;
   text.value = card.text;
   picture.value = '';
   preview.src = card.image;
@@ -120,7 +118,6 @@ async function resizeImage(file) {
 playMode.addEventListener('click', () => setMode(false));
 editMode.addEventListener('click', () => setMode(true));
 sideSelect.addEventListener('change', () => void command({ action: 'side', side: sideSelect.value }));
-visibility.addEventListener('click', () => void command({ action: 'visibility', visible: !visible }));
 reset.addEventListener('click', () => {
   resetDialog.returnValue = '';
   resetDialog.showModal();
@@ -139,7 +136,7 @@ picture.addEventListener('change', () => {
   previewUrl = picture.files[0] ? URL.createObjectURL(picture.files[0]) : undefined;
   preview.src = previewUrl ?? selectedCard.image;
 });
-document.querySelector('#card-form').addEventListener('submit', async event => {
+get('card-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (busy || !connected) return;
   const payload = { action: 'edit', id: selectedCard.id, text: text.value.trim() };
@@ -160,7 +157,7 @@ document.querySelector('#card-form').addEventListener('submit', async event => {
 });
 
 connect('moderator', state => {
-  ({ cards, side, visible } = state);
+  ({ cards, side } = state);
   connected = true;
   if (cardDialog.open && cards[selectedCard.id - 1].open) {
     showMessage(editError, 'Карточку уже открыли. Сбросьте поле, чтобы изменить её.');

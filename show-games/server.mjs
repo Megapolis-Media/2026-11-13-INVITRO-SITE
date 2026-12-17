@@ -23,6 +23,8 @@ const mime = {
 const games = new Map();
 const graphics = createFeed();
 const adminTemplate = await readFile(new URL('web/admin.html', import.meta.url), 'utf8');
+const controlMarkup = new Map(await Promise.all(mechanics.map(async ({ id, control }) =>
+  [id, await readFile(resolve(project, control.html), 'utf8')])));
 
 await Promise.all(mechanics.map(async entry => {
   try {
@@ -40,18 +42,24 @@ function graphicsState() {
 
 function renderDirectory(heading, showControls) {
   const cards = mechanics.map(({ id, title, description }) => `
-  <li class="game"${showControls ? ` data-game="${id}"` : ''}>
+  <li class="game"${showControls ? ` id="${id}" data-game="${id}"` : ''}>
     <header class="game-heading"><h2>${title}</h2>${showControls ? '<span class="game-status">Подключение…</span>' : ''}</header>
     <p>${description}</p>
     ${showControls ? `<div class="game-preview"><iframe src="/display/${id}?preview=1" title="Предпросмотр: ${title}" tabindex="-1"></iframe></div>` : ''}
     <div class="game-actions">
-      ${showControls ? `<a class="control primary" href="/admin/${id}">Пульт</a>` : ''}
       ${showControls ? '<button class="control game-visibility" type="button" disabled>Показать</button>' : ''}
-      <a class="control" data-game-display href="/display/${id}" target="invitro-${id}-display">Дисплей <span aria-hidden="true">↗</span></a>
+      <a class="control" href="/display/${id}" target="_blank" rel="noopener" aria-label="Дисплей: ${title}, в новой вкладке">Дисплей <span aria-hidden="true">↗</span></a>
     </div>
     ${games.get(id) ? '' : '<p class="error">Проверьте папку данных этой игры.</p>'}
+    ${showControls ? controlMarkup.get(id) : ''}
   </li>`).join('');
-  return adminTemplate.replaceAll('<!-- title -->', heading).replace('<!-- games -->', () => cards);
+  const controls = showControls ? mechanics.map(({ id }) =>
+    `<link rel="stylesheet" href="/${id}/control.css"><script type="module" src="/${id}/control.js"></script>`).join('\n') : '';
+  return adminTemplate
+    .replaceAll('<!-- title -->', heading)
+    .replace('<!-- controls -->', () => controls)
+    .replace('<!-- game layout -->', showControls ? ' games-controls' : '')
+    .replace('<!-- games -->', () => cards);
 }
 
 const adminPage = renderDirectory('Пульт графики', true);
@@ -72,6 +80,13 @@ async function handle(request, response, host, operator) {
       return;
     }
     if (operator && url.pathname === '/admin') return send(response, 200, mime.html, adminPage);
+    if (operator && url.pathname.startsWith('/admin/')) {
+      const id = url.pathname.slice('/admin/'.length);
+      if (controlMarkup.has(id)) {
+        response.writeHead(302, { Location: `/admin#${id}` }).end();
+        return;
+      }
+    }
     if (operator && url.pathname === '/graphics/events') {
       graphics.connect(response, graphicsState);
       return;

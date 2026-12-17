@@ -35,7 +35,7 @@ await pipeline(createReadStream(nodeExe), createGzip(), createWriteStream(compre
 const assets = [
   'show-games/server.mjs', 'show-games/http.mjs', 'show-games/live-game.mjs', 'show-games/mechanics.mjs', 'show-games/web/admin.html',
   ...staticFiles.values(),
-  ...mechanics.flatMap(game => game.sources),
+  ...mechanics.flatMap(game => [...game.sources, game.control.html]),
 ];
 const compiler = join(process.env.SystemRoot ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
 const icon = join(project, 'show-games/desktop/mark.ico');

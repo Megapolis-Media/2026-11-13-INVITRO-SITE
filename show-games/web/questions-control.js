@@ -1,6 +1,6 @@
-import { element, message, sendCommand, subscribe } from './broadcast.js';
+import { element, message, sendCommand, subscribe } from '/broadcast.js';
 
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById('poll-' + id);
 const id = 'poll';
 const catalog = $('catalog');
 const dialog = $('question-dialog');
@@ -43,7 +43,6 @@ function updateButtons() {
   $('cancel').disabled = busy;
   catalog.disabled = $('edit').disabled = $('show').disabled = !ready || !catalog.value;
   $('side').disabled = !ready;
-  $('toggle').disabled = !ready || !state?.round;
   $('wrong').disabled = !ready || !active;
   for (const option of $('options').children) option.disabled = !ready || !active || option.dataset.locked === 'true';
 }
@@ -70,7 +69,6 @@ function renderRound() {
   const round = state.round;
   const options = $('options');
   $('active-question').textContent = round?.question.text ?? 'Выберите готовый вопрос и покажите его в эфире.';
-  $('toggle').textContent = state.visible ? 'Скрыть оверлей' : 'Вернуть в эфир';
   const status = $('live');
   status.dataset.live = state.visible;
   status.textContent = state.visible ? 'В эфире' : 'Скрыт';
@@ -153,7 +151,6 @@ $('add-answer').addEventListener('click', () => placeAnswer().focus());
 $('cancel').addEventListener('click', () => dialog.close());
 dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
 $('wrong').addEventListener('click', () => void command('wrong'));
-$('toggle').addEventListener('click', () => void command('visibility', { visible: !state.visible }));
 $('side').addEventListener('change', async event => {
   if (!await command('side', { side: event.target.value }) && state) event.target.value = state.side;
 });

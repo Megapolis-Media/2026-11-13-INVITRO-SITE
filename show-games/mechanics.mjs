@@ -5,15 +5,12 @@ export const staticFiles = new Map(Object.entries({
   '/assets/brand.svg': 'lib/assets/brand-invitro-ru.svg',
   '/assets/favicon.svg': 'show-games/web/mark.svg',
   '/admin.css': 'show-games/web/admin.css',
-  '/display-window.js': 'show-games/web/display-window.js',
   '/graphics-panel.js': 'show-games/web/graphics-panel.js',
   '/broadcast.js': 'show-games/web/broadcast.js',
   '/cast.css': 'show-games/web/cast.css',
   '/questions-display.js': 'show-games/web/questions-display.js',
 }));
 export const displayFiles = new Set(staticFiles.keys());
-staticFiles.set('/questions-control.js', 'show-games/web/questions-control.js');
-staticFiles.set('/questions-control.css', 'show-games/web/questions-control.css');
 
 const poll = {
   id: 'poll',
@@ -21,7 +18,11 @@ const poll = {
   description: 'Вопросы с открытием ответов',
   create: createPoll,
   sources: ['show-games/questions.mjs'],
-  control: 'show-games/web/questions-control.html',
+  control: {
+    html: 'show-games/web/questions-control.html',
+    css: 'show-games/web/questions-control.css',
+    js: 'show-games/web/questions-control.js',
+  },
   display: 'show-games/web/questions-display.html',
   assets: {},
 };
@@ -34,7 +35,8 @@ for (const { id, control, display, assets, controlAssets = {} } of mechanics) {
     throw new Error(`Недопустимый или повторяющийся идентификатор игры: ${id}`);
   }
   reservedIds.add(id);
-  staticFiles.set(`/admin/${id}`, control);
+  staticFiles.set(`/${id}/control.css`, control.css);
+  staticFiles.set(`/${id}/control.js`, control.js);
   staticFiles.set(`/display/${id}`, display);
   displayFiles.add(`/display/${id}`);
   for (const [name, path] of Object.entries(assets)) {

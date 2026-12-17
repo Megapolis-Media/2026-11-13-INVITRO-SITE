@@ -16,6 +16,9 @@ const managedLinux = readExecutionProfile() === "managed-linux";
 
 const localBindingConfig = {
   compatibility_flags: ["nodejs_compat"],
+  ratelimits: [
+    { name: "AUTODJ_RATE_LIMIT", namespace_id: "1", simple: { limit: 12, period: 60 as const } },
+  ],
   d1_databases: d1
     ? [
         {

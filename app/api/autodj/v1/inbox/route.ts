@@ -5,17 +5,25 @@ export const dynamic = 'force-dynamic';
 type Row = { id: string; created: number; cursor_id: string; sender: string | null };
 
 export async function GET(req: Request) {
-  const { AUTODJ_READ_TOKEN_SHA256 } = settings() as ReturnType<typeof settings> & {
+  const { AUTODJ_READ_TOKEN_SHA256, AUTODJ_RATE_LIMIT } = settings() as ReturnType<typeof settings> & {
     AUTODJ_READ_TOKEN_SHA256?: string;
+    AUTODJ_RATE_LIMIT: RateLimit;
   };
   if (!await allowed(req.headers.get('authorization'), AUTODJ_READ_TOKEN_SHA256)) {
     return Response.json({ error: 'unauthorized' }, {
       status: 401, headers: { ...cacheHeaders, 'WWW-Authenticate': 'Bearer' },
     });
   }
-  const opts = selection(new URL(req.url).searchParams, Date.now());
-  if (!opts) return Response.json({ error: 'invalid_query' }, { status: 400, headers: cacheHeaders });
   try {
+    // Both sections use the budget of the single service credential.
+    const { success } = await AUTODJ_RATE_LIMIT.limit({ key: 'inbox' });
+    if (!success) {
+      return Response.json({ error: 'rate_limited' }, {
+        status: 429, headers: { ...cacheHeaders, 'Retry-After': '60' },
+      });
+    }
+    const opts = selection(new URL(req.url).searchParams, Date.now());
+    if (!opts) return Response.json({ error: 'invalid_query' }, { status: 400, headers: cacheHeaders });
     const { results } = await db().prepare(sql[opts.section])
       .bind(opts.afterMs, opts.afterId, opts.limit + 1).all<Row>();
     const page = results.slice(0, opts.limit);

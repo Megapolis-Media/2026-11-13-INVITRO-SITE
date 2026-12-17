@@ -13,15 +13,15 @@ html, .cast-page { margin: 0; background: transparent; overflow: hidden; }
 .cast-page { color: #fff; min-height: 100vh; min-height: 100svh; }
 .cast-placement { position: fixed; display: grid; }
 .cast-placement[data-visible] {
-  opacity: 0; visibility: hidden; transform: translateY(.65rem);
-  transition: opacity .2s ease-in, transform .2s ease-in, visibility 0s linear .2s;
+  opacity: 0; visibility: hidden; transform: translateX(var(--cast-enter-x, .7rem)) scale(.985);
+  transition: opacity .23s ease-in, transform .28s ease-in, visibility 0s linear .28s;
 }
 .cast-placement[data-visible=true] {
   opacity: 1; visibility: visible; transform: none;
-  transition: opacity .23s ease-out, transform .34s cubic-bezier(.16, 1, .3, 1);
+  transition: opacity .25s ease-out, transform .48s cubic-bezier(.16, 1, .3, 1);
 }
 .cast-third { inset-block: 0; width: 33.3333%; padding: 2.3vh 1.7vw; place-items: center; }
-.cast-third[data-side=left] { left: 0; }
+.cast-third[data-side=left] { left: 0; --cast-enter-x: -.7rem; }
 .cast-third[data-side=right] { right: 0; }
 .cast-panel {
   position: relative; width: 100%;
@@ -41,8 +41,15 @@ html, .cast-page { margin: 0; background: transparent; overflow: hidden; }
   font-weight: 800;
   overflow-wrap: anywhere;
 }
+.cast-question-reveal { animation: studio-question .42s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes studio-question {
+  from { opacity: 0; clip-path: inset(0 100% 0 0); transform: translateX(-.2em); }
+  25% { opacity: .8; }
+  to { opacity: 1; clip-path: inset(0); transform: none; }
+}
 .cast-answers { display: grid; gap: clamp(.2rem, .52vw, .65rem); margin: 0; padding: 0; list-style: none; }
 .cast-answer {
+  position: relative; overflow: hidden;
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .58em;
   min-height: 2em; padding: .27em .45em;
   border: 1px solid #55a9bbbd; border-radius: .4em;
@@ -56,33 +63,60 @@ html, .cast-page { margin: 0; background: transparent; overflow: hidden; }
   border-radius: .25em; background: #03263686;
 }
 .cast-answer-text { overflow-wrap: anywhere; }
-.cast-closed .cast-answer-text { width: 44%; border-top: 1px solid #8fc4d166; }
-.cast-answer:not(.cast-closed) { border-color: #7bcfc6; background: linear-gradient(152deg, #175b61, #0d414d); }
-.cast-answer-reveal { animation: answer-reveal .43s cubic-bezier(.16, 1, .3, 1) both; }
-.cast-answer-reveal .cast-answer-text { animation: answer-text .36s .08s ease-out both; }
+.cast-closed .cast-answer-text {
+  width: 48%; height: .42em;
+  background: repeating-linear-gradient(90deg, #8fc4d14d 0 3px, transparent 3px 6px);
+  border-block: 1px solid #8fc4d138; border-radius: .12em;
+}
+.cast-answer-tune { animation: answer-tune .32s var(--tune-delay) cubic-bezier(.2, .75, .3, 1) both; }
+@keyframes answer-tune { from { opacity: 0; transform: translateX(-.75em) scaleX(.97); } }
+.cast-answer:not(.cast-closed) {
+  border-color: #89d9c9;
+  background: linear-gradient(110deg, #1a766c, #125360 60%, #0c394c);
+}
+.cast-answer:not(.cast-closed) .cast-index { color: #fff0bf; }
+.cast-answer-reveal { animation: answer-reveal .52s cubic-bezier(.16, 1, .3, 1) both; }
+.cast-answer-reveal .cast-answer-text { animation: answer-text .31s .12s ease-out both; }
+.cast-answer-reveal::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: linear-gradient(108deg, transparent 39%, #ffe1a27d 50%, transparent 62%);
+  animation: answer-light .57s .04s ease-out both;
+}
 @keyframes answer-reveal {
-  from { transform: scaleX(.97); box-shadow: inset 0 0 0 2px #c5ffedbd; }
-  45% { transform: scaleX(1.015); }
+  from { transform: scaleX(.98); box-shadow: inset 0 0 0 2px #ffd78b; }
+  36% { transform: scaleX(1.012); }
   to { transform: none; }
 }
-@keyframes answer-text { from { opacity: 0; transform: translateX(-.42em); } }
+@keyframes answer-text { from { opacity: 0; clip-path: inset(0 100% 0 0); transform: translateX(-.42em); } to { clip-path: inset(0); } }
+@keyframes answer-light { from { transform: translateX(-100%); opacity: .9; } to { transform: translateX(100%); opacity: 0; } }
 .cast-answers-dense .cast-answer { font-size: clamp(.58rem, min(1.23vw, 2.38vh), 1.45rem); }
 .cast-strike {
   position: absolute; inset: .28rem;
+  z-index: 1; overflow: hidden; isolation: isolate;
   display: grid; place-content: center; justify-items: center; gap: .12em;
-  border: 2px solid #ff9a86; border-radius: inherit;
-  background: #a51f17ed; color: #fff;
+  border: 2px solid #ffae96; border-radius: inherit;
+  background: radial-gradient(ellipse at 50% 43%, #a72922f4, #631813f5 72%); color: #fff;
+  box-shadow: inset 0 0 0 2px #7f1e15, 0 0 .45rem #a63629a0;
   text-align: center; font-size: clamp(.7rem, 2vw, 2.2rem); font-weight: 800;
   animation: cast-strike .95s both;
 }
-.cast-strike strong { font: 900 3em/.75 "Segoe UI", sans-serif; }
-@keyframes cast-strike {
-  from { opacity: 0; transform: scale(.96); }
-  15% { opacity: 1; transform: scale(1.015); }
-  30%, 76% { opacity: 1; transform: none; }
-  to { opacity: 0; transform: none; }
+.cast-strike::before {
+  content: ""; z-index: -1; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(127deg, #ffc79f13 0 10px, transparent 10px 24px);
 }
+.cast-strike strong {
+  font: 900 3em/.75 "Segoe UI", sans-serif;
+  text-shadow: 0 .045em 0 #712018;
+  animation: strike-mark .38s cubic-bezier(.18, .8, .26, 1) both;
+}
+@keyframes cast-strike {
+  from { opacity: 0; clip-path: inset(40% 0); }
+  14%, 77% { opacity: 1; clip-path: inset(0); }
+  to { opacity: 0; clip-path: inset(12% 0); }
+}
+@keyframes strike-mark { from { transform: scale(.77); } 55% { transform: scale(1.1); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .cast-placement[data-visible] { transition: none; }
-  .cast-answer-reveal, .cast-answer-reveal .cast-answer-text, .cast-strike { animation: none; }
+  .cast-question-reveal, .cast-answer-tune, .cast-answer-reveal, .cast-answer-reveal .cast-answer-text,
+  .cast-answer-reveal::after, .cast-strike, .cast-strike strong { animation: none; }
 }

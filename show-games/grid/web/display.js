@@ -11,6 +11,7 @@ const tiles = numbers.map(id => {
   const tile = element('li', 'tile');
   tile.dataset.slot = id;
   tile.dataset.open = 'false';
+  tile.style.setProperty('--reset-delay', `${(numbers.length - id) * 13}ms`);
   const cover = element('span', 'tile-number', id);
   const result = element('div', 'tile-result');
   result.setAttribute('aria-hidden', 'true');
@@ -20,10 +21,13 @@ const tiles = numbers.map(id => {
   art.append(picture);
   const caption = element('span', 'tile-caption');
   result.append(art, element('span', 'tile-index', id), caption);
-  tile.append(cover, result);
+  const shutter = element('span', 'tile-shutter');
+  shutter.setAttribute('aria-hidden', 'true');
+  tile.append(cover, result, shutter);
   board.append(tile);
   return { tile, cover, result, picture, caption };
 });
+let wasVisible = false;
 
 displayFeed('grid', state => {
   const { cards, side, visible } = state;
@@ -33,15 +37,21 @@ displayFeed('grid', state => {
   const opened = [];
   for (const card of cards) {
     const { tile, cover, result, picture, caption } = tiles[card.id - 1];
+    const wasOpen = tile.dataset.open === 'true';
     if (card.open) {
       if (picture.getAttribute('src') !== card.image) picture.src = card.image;
       if (caption.textContent !== card.text) caption.textContent = card.text;
-      if (tile.dataset.open === 'false') opened.push(`Ячейка ${card.id}. ${card.text}`);
+      if (!wasOpen) opened.push(`Ячейка ${card.id}. ${card.text}`);
     }
-    tile.dataset.open = String(card.open);
-    cover.setAttribute('aria-hidden', String(card.open));
-    result.setAttribute('aria-hidden', String(!card.open));
+    if (wasOpen !== card.open) {
+      tile.dataset.open = String(card.open);
+      if (visible && wasVisible) tile.dataset.motion = card.open ? 'reveal' : 'reset';
+      else delete tile.dataset.motion;
+      cover.setAttribute('aria-hidden', String(card.open));
+      result.setAttribute('aria-hidden', String(!card.open));
+    }
   }
   counter.textContent = `Открыто ${cards.filter(card => card.open).length} из ${cards.length}`;
-  if (visible && opened.length) reveal.textContent = opened.join('. ');
+  if (wasVisible && visible && opened.length) reveal.textContent = opened.join('. ');
+  wasVisible = visible;
 });

@@ -9,10 +9,10 @@
           <button type="button" id="grid-play-mode" aria-pressed="true">Игра</button>
           <button type="button" id="grid-edit-mode" aria-pressed="false">Подготовка</button>
         </div>
-        <p class="desk-count" id="grid-counter">Открыто 0 из 9</p>
+        <p class="desk-count" id="grid-counter">Открыто 0 из 10</p>
       </div>
       <p class="edit-hint" id="grid-edit-hint" hidden>Выберите закрытую карточку, чтобы заменить картинку и текст.</p>
-      <div class="desk-grid" id="grid-board" role="group" aria-label="Девять ячеек"></div>
+      <div class="desk-grid" id="grid-board" role="group" aria-label="Десять ячеек"></div>
       <div class="desk-actions">
         <p class="connection" id="grid-connection" role="status">Подключение…</p>
         <button class="control" id="grid-reset" type="button" disabled>Сбросить поле</button>
@@ -27,6 +27,9 @@
         <input id="grid-image" type="file" accept="image/png,image/jpeg,image/webp">
         <label for="grid-text">Текст на дисплее</label>
         <textarea id="grid-text" rows="2" maxlength="56" required></textarea>
+        <label for="grid-slot">Номер ячейки</label>
+        <select id="grid-slot" aria-describedby="grid-slot-hint"></select>
+        <p id="grid-slot-hint" class="slot-hint">При смене номера карточки поменяются местами.</p>
         <p class="error" id="grid-edit-error" role="alert" hidden></p>
         <footer class="dialog-actions">
           <button class="control" id="grid-cancel-edit" type="button">Отмена</button>
@@ -37,7 +40,7 @@
     <dialog id="grid-reset-dialog" aria-labelledby="grid-reset-title">
       <form id="grid-reset-form" class="dialog-inner" method="dialog">
         <h2 id="grid-reset-title">Сбросить поле?</h2>
-        <p>Все девять карточек закроются. Картинки и тексты сохранятся.</p>
+        <p>Все десять карточек закроются. Картинки и тексты сохранятся.</p>
         <footer class="dialog-actions">
           <button class="control" value="cancel" autofocus>Отмена</button>
           <button class="control primary" value="reset">Сбросить</button>

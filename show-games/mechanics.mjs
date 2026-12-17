@@ -7,14 +7,18 @@ export const staticFiles = new Map(Object.entries({
   '/admin.css': 'show-games/web/admin.css',
   '/graphics-panel.js': 'show-games/web/graphics-panel.js',
   '/broadcast.js': 'show-games/web/broadcast.js',
+  '/game-sound.js': 'show-games/web/game-sound.js',
   '/cast.css': 'show-games/web/cast.css',
   '/questions-display.js': 'show-games/web/questions-display.js',
 }));
+for (const cue of ['grid-open', 'grid-finale', 'grid-reset', 'poll-question', 'poll-correct', 'poll-wrong']) {
+  staticFiles.set(`/sounds/${cue}.ogg`, `show-games/sounds/${cue}.ogg`);
+}
 export const displayFiles = new Set(staticFiles.keys());
 
 const poll = {
   id: 'poll',
-  title: 'Опрос',
+  title: '100 к 1',
   description: 'Вопросы с открытием ответов',
   create: createPoll,
   sources: ['show-games/questions.mjs'],

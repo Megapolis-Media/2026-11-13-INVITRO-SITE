@@ -15,6 +15,7 @@ const cardDialog = get('card-dialog');
 const picture = get('image');
 const preview = get('preview');
 const text = get('text');
+const slot = get('slot');
 const editError = get('edit-error');
 const save = get('save');
 const cancelEdit = get('cancel-edit');
@@ -30,6 +31,7 @@ let previewUrl;
 const tiles = numbers.map(id => {
   const tile = element('button', 'desk-tile');
   tile.type = 'button';
+  tile.dataset.slot = id;
   tile.append(element('strong', 'desk-number', id), element('span', 'desk-label'));
   tile.setAttribute('aria-disabled', 'true');
   tile.addEventListener('click', () => {
@@ -45,7 +47,11 @@ function render() {
   const opened = cards.filter(card => card.open).length;
   counter.textContent = `Открыто ${opened} из ${numbers.length}`;
   reset.disabled = !connected || !opened || busy;
-  save.disabled = !connected || busy || cards[selectedCard?.id - 1]?.open === true;
+  const sourceCard = cards[selectedCard?.id - 1];
+  const targetCard = cards[Number(slot.value) - 1];
+  for (const option of slot.options) option.disabled = Boolean(cards[Number(option.value) - 1]?.open);
+  save.disabled = !connected || busy || !sourceCard || sourceCard.open || !targetCard || targetCard.open;
+  slot.disabled = busy || !connected;
   cancelEdit.disabled = busy;
   sideSelect.disabled = !connected || busy;
   sideSelect.value = side;
@@ -92,6 +98,12 @@ function editCard(card) {
   get('card-title').textContent = `Карточка ${card.id}`;
   text.value = card.text;
   picture.value = '';
+  slot.replaceChildren(...cards.map(({ id }) => {
+    const option = element('option', '', String(id));
+    option.value = id;
+    return option;
+  }));
+  slot.value = card.id;
   preview.src = card.image;
   showMessage(editError, '');
   render();
@@ -117,6 +129,7 @@ async function resizeImage(file) {
 
 playMode.addEventListener('click', () => setMode(false));
 editMode.addEventListener('click', () => setMode(true));
+slot.addEventListener('change', render);
 sideSelect.addEventListener('change', () => void command({ action: 'side', side: sideSelect.value }));
 reset.addEventListener('click', () => {
   resetDialog.returnValue = '';
@@ -139,7 +152,7 @@ picture.addEventListener('change', () => {
 get('card-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (busy || !connected) return;
-  const payload = { action: 'edit', id: selectedCard.id, text: text.value.trim() };
+  const payload = { action: 'edit', id: selectedCard.id, targetId: Number(slot.value), text: text.value.trim() };
   if (picture.files[0]) {
     busy = true;
     render();

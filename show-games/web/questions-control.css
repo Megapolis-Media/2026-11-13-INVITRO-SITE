@@ -21,7 +21,7 @@
 .option-label { margin-left: auto; font-size: .73rem; }
 .poll-controls .wrong { color: #a12e21; }
 .poll-controls .wrong.flashing { color: #fff; background: #a4271d; animation: pulse-wrong .85s both; }
-@keyframes pulse-wrong { 0%, 56%, 100% { background-color: #a4271d; } 30%, 78% { background-color: #da3d2c; } }
+@keyframes pulse-wrong { from { box-shadow: 0 0 0 3px #d7423d65; } to { box-shadow: 0 0 0 0 #d7423d00; } }
 .poll-controls dialog { padding: 0; width: min(94%, 38rem); max-height: 92vh; border: 1px solid var(--border); border-radius: .8rem; color: inherit; }
 .poll-controls dialog::backdrop { background: #05141fb8; }
 .poll-controls form { padding: 1rem; }

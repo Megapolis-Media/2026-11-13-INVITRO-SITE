@@ -1,0 +1,50 @@
+{
+  "generator": "Earshot 1.0.0",
+  "generatorLicense": "MIT",
+  "source": "https://github.com/Leonxlnx/earshot",
+  "encoding": "Ogg Opus, mono, 48 kHz, variable 56 kbps target",
+  "sounds": [
+    {
+      "file": "grid-open.ogg",
+      "design": "success/shutter",
+      "seed": 1401,
+      "durationSeconds": 0.353,
+      "sourceLufs": -19.0
+    },
+    {
+      "file": "grid-finale.ogg",
+      "design": "level_up/fanfare",
+      "seed": 1402,
+      "durationSeconds": 2.627,
+      "sourceLufs": -18.0
+    },
+    {
+      "file": "grid-reset.ogg",
+      "design": "close/drawer",
+      "seed": 1403,
+      "durationSeconds": 0.717,
+      "sourceLufs": -23.0
+    },
+    {
+      "file": "poll-question.ogg",
+      "design": "notify/knock",
+      "seed": 1404,
+      "durationSeconds": 0.387,
+      "sourceLufs": -23.0
+    },
+    {
+      "file": "poll-correct.ogg",
+      "design": "success/fifth",
+      "seed": 1405,
+      "durationSeconds": 1.291,
+      "sourceLufs": -18.0
+    },
+    {
+      "file": "poll-wrong.ogg",
+      "design": "buzzer/deny",
+      "seed": 1406,
+      "durationSeconds": 0.385,
+      "sourceLufs": -20.0
+    }
+  ]
+}

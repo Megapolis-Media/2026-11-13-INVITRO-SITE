@@ -53,7 +53,7 @@ function onAction(state, command) {
   if (name === 'question') {
     const active = state.questions.find(item => item.id === command.id);
     if (!active) throw new RequestError(404, 'Выберите сохранённый вопрос.');
-    const round = { question: active, opened: [], strike: null };
+    const round = { id: randomUUID(), question: active, opened: [], strike: null };
     return { ...state, round, visible: true };
   }
   const round = requireRound(state.round, state.visible);
@@ -71,7 +71,7 @@ function publicState({ visible, round, side }) {
   const strike = round?.strike;
   const remaining = strike ? Math.max(0, strike.at + 950 - Date.now()) : 0;
   return {
-    visible, side, question: round?.question.text ?? '',
+    visible, side, roundId: round?.id ?? null, question: round?.question.text ?? '',
     answers: round?.question.answers.map((answer, index) => round.opened.includes(index) ? answer : null) ?? [],
     strike: remaining > 0 ? { id: strike.id, remaining } : null,
   };

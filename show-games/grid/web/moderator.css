@@ -26,6 +26,7 @@
 .desk-tile:not([aria-disabled="true"]):active { background: #a9e3ed; }
 .desk-tile[data-open="true"] { border-color: #b8d5cc; background: #edf4f2; color: #2e5a56; }
 .desk-tile[aria-disabled="true"][data-open="false"] { opacity: .58; }
+.desk-tile[data-slot="10"] { grid-column: 1 / -1; }
 .desk-number { font-size: 1.65rem; line-height: 1; }
 .desk-label { font-size: .79rem; line-height: 1.2; overflow-wrap: anywhere; }
 .desk-label:empty { display: none; }
@@ -40,7 +41,9 @@
 .grid-controls .dialog-inner label { font-weight: 650; }
 .grid-controls .dialog-inner input, .grid-controls .dialog-inner textarea { max-width: 100%; color: var(--ink); }
 .grid-controls .dialog-inner input { padding-block: .55rem; }
-.grid-controls .dialog-inner textarea { padding: .6rem; border: 1px solid var(--border); border-radius: .45rem; resize: vertical; }
+.grid-controls .dialog-inner textarea, .grid-controls .dialog-inner select { padding: .6rem; border: 1px solid var(--border); border-radius: .45rem; }
+.grid-controls .dialog-inner textarea { resize: vertical; }
+.slot-hint { color: var(--muted); font-size: .88rem; }
 .grid-controls .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .edit-preview { width: 100%; height: clamp(5rem, 22svh, 10rem); border-radius: .55rem; object-fit: contain; background: var(--navy); }
 .desk-graphic { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; font-weight: 650; margin-bottom: .85rem; }

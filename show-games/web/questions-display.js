@@ -1,30 +1,42 @@
-import { displayFeed, element } from './broadcast.js';
+import { displayFeed, element, setDisplayVisibility } from './broadcast.js';
+import { displaySound } from './game-sound.js';
 
 const placement = document.querySelector('#placement');
 const question = document.querySelector('#question');
 const answers = document.querySelector('#answers');
 const strike = document.querySelector('#strike');
+const playSound = displaySound('poll');
 let lastStrike;
 let strikeTimer;
-let signature;
+let lastRound;
+let rows = [];
 
 function renderAnswers(state) {
-  const key = JSON.stringify([state.question, state.answers]);
-  if (key === signature) return;
-  signature = key;
-  question.textContent = state.question;
-  answers.classList.toggle('cast-answers-dense', state.answers.length >= 9);
-  answers.replaceChildren(...state.answers.map((answer, index) => {
-    const item = element('li', 'cast-answer');
-    item.append(element('span', 'cast-index', String(index + 1)));
-    item.append(element('span', 'cast-answer-text', answer ?? ''));
-    if (answer === null) item.classList.add('cast-closed');
-    return item;
-  }));
+  const newRound = lastRound !== state.roundId || question.textContent !== state.question ||
+    rows.length !== state.answers.length;
+  if (newRound) {
+    lastRound = state.roundId;
+    question.textContent = state.question;
+    answers.classList.toggle('cast-answers-dense', state.answers.length >= 9);
+    rows = state.answers.map((_, index) => {
+      const item = element('li', 'cast-answer');
+      const text = element('span', 'cast-answer-text');
+      item.append(element('span', 'cast-index', String(index + 1)), text);
+      return { item, text };
+    });
+    answers.replaceChildren(...rows.map(({ item }) => item));
+  }
+  for (const [index, answer] of state.answers.entries()) {
+    const { item, text } = rows[index];
+    if (!newRound && item.classList.contains('cast-closed') && answer !== null) item.classList.add('cast-answer-reveal');
+    item.classList.toggle('cast-closed', answer === null);
+    if (text.textContent !== (answer ?? '')) text.textContent = answer ?? '';
+  }
 }
 
 displayFeed('poll', state => {
-  placement.hidden = !state.visible || !state.question;
+  playSound(state);
+  setDisplayVisibility(placement, state.visible && Boolean(state.question));
   placement.dataset.side = state.side;
   renderAnswers(state);
   if (state.visible && state.strike && lastStrike !== state.strike.id) {

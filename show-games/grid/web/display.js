@@ -1,48 +1,47 @@
-import { displayFeed } from '/broadcast.js';
+import { displayFeed, setDisplayVisibility } from '/broadcast.js';
 import { element, numbers } from './shared.js';
+import { displaySound } from '/game-sound.js';
 
 const board = document.querySelector('#board');
 const counter = document.querySelector('#counter');
 const reveal = document.querySelector('#reveal');
 const placement = document.querySelector('#placement');
+const playSound = displaySound('grid');
 const tiles = numbers.map(id => {
   const tile = element('li', 'tile');
-  board.append(tile);
-  closeTile(tile, id);
-  return tile;
-});
-let live = false;
-
-function closeTile(tile, id) {
+  tile.dataset.slot = id;
   tile.dataset.open = 'false';
-  delete tile.dataset.text;
-  delete tile.dataset.image;
-  tile.replaceChildren(element('span', 'tile-number', id));
-}
+  const cover = element('span', 'tile-number', id);
+  const result = element('div', 'tile-result');
+  result.setAttribute('aria-hidden', 'true');
+  const art = element('div', 'tile-art');
+  const picture = element('img', 'tile-picture');
+  picture.alt = '';
+  art.append(picture);
+  const caption = element('span', 'tile-caption');
+  result.append(art, element('span', 'tile-index', id), caption);
+  tile.append(cover, result);
+  board.append(tile);
+  return { tile, cover, result, picture, caption };
+});
 
-displayFeed('grid', ({ cards, side, visible }) => {
+displayFeed('grid', state => {
+  const { cards, side, visible } = state;
+  playSound(state);
   placement.dataset.side = side;
-  placement.hidden = !visible;
+  setDisplayVisibility(placement, visible);
   const opened = [];
   for (const card of cards) {
-    const tile = tiles[card.id - 1];
-    if (!card.open) {
-      if (tile.dataset.open === 'true') closeTile(tile, card.id);
-      continue;
+    const { tile, cover, result, picture, caption } = tiles[card.id - 1];
+    if (card.open) {
+      if (picture.getAttribute('src') !== card.image) picture.src = card.image;
+      if (caption.textContent !== card.text) caption.textContent = card.text;
+      if (tile.dataset.open === 'false') opened.push(`Ячейка ${card.id}. ${card.text}`);
     }
-    if (tile.dataset.open === 'true' && card.text === tile.dataset.text && card.image === tile.dataset.image) continue;
-    const result = element('div', live ? 'tile-result tile-reveal' : 'tile-result');
-    const picture = element('img', 'tile-picture');
-    picture.src = card.image;
-    picture.alt = '';
-    result.append(picture, element('span', 'tile-index', card.id), element('span', 'tile-caption', card.text));
-    tile.replaceChildren(result);
-    tile.dataset.open = 'true';
-    tile.dataset.text = card.text;
-    tile.dataset.image = card.image;
-    opened.push(`Ячейка ${card.id}. ${card.text}`);
+    tile.dataset.open = String(card.open);
+    cover.setAttribute('aria-hidden', String(card.open));
+    result.setAttribute('aria-hidden', String(!card.open));
   }
   counter.textContent = `Открыто ${cards.filter(card => card.open).length} из ${cards.length}`;
-  if (live && opened.length) reveal.textContent = opened.join('. ');
-  live = true;
+  if (visible && opened.length) reveal.textContent = opened.join('. ');
 });

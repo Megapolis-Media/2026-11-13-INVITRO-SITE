@@ -8,6 +8,7 @@ export const demoCards = [
   ['Тёплый эфир', 'postcards/warm-radio.webp'],
   ['Лототрон', 'hero-v74/drum.webp'],
   ['Пьедестал победителей', 'event-studio/winners-podium.webp'],
+  ['Новогодний сюрприз', 'postcards/gift-delivery.webp'],
 ];
 
 export const siteAssets = Object.fromEntries(demoCards.map(([, image]) => [image, `public/${image}`]));

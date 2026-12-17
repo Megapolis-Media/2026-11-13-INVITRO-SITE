@@ -3,8 +3,8 @@ import { createGame } from './game.mjs';
 
 export const grid = {
   id: 'grid',
-  title: 'Суперигра',
-  description: 'Поле 3×3 с картинками и подписями',
+  title: 'Пульт управления',
+  description: 'Поле 3×3 и десятая карточка',
   create: createGame,
   sources: ['show-games/grid/index.mjs', 'show-games/grid/assets.mjs', 'show-games/grid/game.mjs'],
   control: {

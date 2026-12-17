@@ -18,7 +18,7 @@ if (!isIPv4(displayHost) || displayHost === '0.0.0.0') throw new Error('Выбе
 const desktopKey = desktop ? randomBytes(32).toString('hex') : undefined;
 const mime = {
   html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8',
-  svg: 'image/svg+xml', webp: 'image/webp',
+  svg: 'image/svg+xml', webp: 'image/webp', ogg: 'audio/ogg',
 };
 const games = new Map();
 const graphics = createFeed();
@@ -58,6 +58,7 @@ function renderDirectory(heading, showControls) {
   return adminTemplate
     .replaceAll('<!-- title -->', heading)
     .replace('<!-- controls -->', () => controls)
+    .replace('<!-- sound -->', showControls ? '<button id="game-sound" class="control sound-control" type="button" aria-pressed="false">Включить звук</button>' : '')
     .replace('<!-- game layout -->', showControls ? ' games-controls' : '')
     .replace('<!-- games -->', () => cards);
 }

@@ -22,7 +22,7 @@ button:hover:not(:disabled), .button:hover { background: #e7f6f9; }
 button:disabled, select:disabled { opacity: .53; cursor: default; }
 .primary { color: #fff; background: var(--teal); border-color: var(--teal); }
 .primary:hover:not(:disabled) { background: #006d80; }
-select, input:not([type=radio]), textarea { min-height: 44px; max-width: 100%; padding: .48rem .6rem; border: 1px solid var(--line); border-radius: .4rem; color: inherit; background: #fff; }
+select, input, textarea { min-height: 44px; max-width: 100%; padding: .48rem .6rem; border: 1px solid var(--line); border-radius: .4rem; color: inherit; background: #fff; }
 :is(button, a, input, textarea, select):focus-visible { outline: 3px solid #ff5601; outline-offset: 3px; }
 .side-field { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem; font-weight: 650; }
 .badge { padding: .25rem .55rem; border-radius: .35rem; background: #eff7f8; color: #456372; font-size: .82rem; font-weight: 700; }
@@ -31,8 +31,7 @@ select, input:not([type=radio]), textarea { min-height: 44px; max-width: 100%; p
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .4rem; margin: .65rem 0; }
 .option { display: flex; align-items: center; gap: .45rem; text-align: left; min-width: 0; overflow-wrap: anywhere; }
 .option .number { flex: 0 0 1.5rem; text-align: center; color: #fff; background: var(--teal); border-radius: .25rem; }
-.option[data-kind=opened], .option[data-kind=correct] { background: #d7f4ef; color: #00554e; opacity: 1; }
-.option[data-kind=selected] { background: #ffebde; color: #783006; opacity: 1; }
+.option[data-kind=opened] { background: #d7f4ef; color: #00554e; opacity: 1; }
 .option-label { margin-left: auto; font-size: .73rem; }
 .wrong, .error { color: #a12e21; }
 .error { margin-top: .5rem; }
@@ -42,10 +41,8 @@ dialog { padding: 0; width: min(94%, 38rem); max-height: 92vh; border: 1px solid
 dialog::backdrop { background: #05141fb8; }
 form { padding: 1rem; }
 textarea { display: block; width: 100%; resize: vertical; margin-bottom: .65rem; }
-#correct-hint { margin: .35rem 0; color: #456372; }
 .answer-field { display: flex; align-items: end; gap: .55rem; margin: .45rem 0; }
 .answer-label { display: grid; flex: 1; min-width: 0; gap: .2rem; font-weight: 650; }
-.answer-field input[type=radio] { align-self: end; width: 24px; height: 24px; margin: 0 .7rem .65rem; accent-color: var(--teal); }
 .dialog-actions { margin-top: .8rem; }
 .dialog-actions > div { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .wrong.flashing { animation: none; } }

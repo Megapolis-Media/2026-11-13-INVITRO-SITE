@@ -15,7 +15,6 @@ html, .cast-page { margin: 0; background: transparent; overflow: hidden; }
 .cast-third { inset-block: 0; width: 33.3333%; padding: 2.3vh 1.7vw; place-items: center; }
 .cast-third[data-side=left] { left: 0; }
 .cast-third[data-side=right] { right: 0; }
-.cast-lower { inset: auto 7vw 4.7vh; }
 .cast-panel {
   position: relative; width: 100%;
   padding: clamp(.52rem, 1.12vw, 1.4rem);
@@ -51,16 +50,6 @@ html, .cast-page { margin: 0; background: transparent; overflow: hidden; }
 .cast-answer-text { overflow-wrap: anywhere; }
 .cast-closed .cast-answer-text { width: 44%; border-top: 1px solid #8fc4d166; }
 .cast-third .cast-answers:has(:nth-child(9)) .cast-answer { font-size: clamp(.58rem, min(1.23vw, 2.38vh), 1.45rem); }
-.cast-lower .cast-panel { max-width: 1500px; justify-self: center; }
-.cast-lower .cast-question { font-size: clamp(1rem, 2.18vw, 2.55rem); padding-bottom: .2em; margin-bottom: .48em; }
-.cast-lower .cast-answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.cast-lower .cast-answer { font-size: clamp(.7rem, 1.65vw, 2rem); min-height: 2.15em; }
-.cast-answer[data-result=selected] { background: #a14411; border-color: #ffab6d; }
-.cast-answer[data-result=incorrect] { background: #a12e21; border-color: #ff927f; }
-.cast-answer[data-result=correct] { background: #006e67; border-color: #88e9d8; }
-.cast-lower .cast-answer[data-result] { grid-template-columns: auto minmax(0, 1fr) auto; }
-.cast-result-label { padding-inline: .5em; border-left: 1px solid #fff6; font-size: .64em; }
-.cast-removed { visibility: hidden; }
 .cast-strike {
   position: absolute; inset: .28rem;
   display: grid; place-content: center; justify-items: center; gap: .12em;
@@ -71,5 +60,4 @@ html, .cast-page { margin: 0; background: transparent; overflow: hidden; }
 }
 .cast-strike strong { font: 900 3em/.75 "Segoe UI", sans-serif; }
 @keyframes cast-strike { 0%, 56%, 100% { background-color: #a51f17ed; } 30%, 78% { background-color: #d73424f3; } }
-@media (max-width: 700px) { .cast-result-label { grid-column: 2 / -1; padding-inline: 0; border: 0; } }
 @media (prefers-reduced-motion: reduce) { .cast-strike { animation: none; } }

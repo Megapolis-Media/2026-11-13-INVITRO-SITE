@@ -1,5 +1,5 @@
 import { grid } from './grid/index.mjs';
-import { createQuestionGame } from './questions.mjs';
+import { createPoll } from './questions.mjs';
 
 export const staticFiles = new Map(Object.entries({
   '/assets/brand.svg': 'lib/assets/brand-invitro-ru.svg',
@@ -15,19 +15,18 @@ export const displayFiles = new Set(staticFiles.keys());
 staticFiles.set('/questions-control.js', 'show-games/web/questions-control.js');
 staticFiles.set('/questions-control.css', 'show-games/web/questions-control.css');
 
-const questionGames = [
-  { id: 'poll', title: 'Опрос', description: 'Вопросы с открытием ответов' },
-  { id: 'quiz', title: 'Вопрос на миллион', description: 'Четыре варианта и подсказка 50:50' },
-].map(game => ({
-  ...game,
-  create: directory => createQuestionGame(directory, game.id, game.id === 'quiz'),
+const poll = {
+  id: 'poll',
+  title: 'Опрос',
+  description: 'Вопросы с открытием ответов',
+  create: createPoll,
   sources: ['show-games/questions.mjs'],
   control: 'show-games/web/questions-control.html',
   display: 'show-games/web/questions-display.html',
   assets: {},
-}));
+};
 
-export const mechanics = [grid, ...questionGames];
+export const mechanics = [grid, poll];
 const reservedIds = new Set(['admin', 'assets', 'display']);
 
 for (const { id, control, display, assets, controlAssets = {} } of mechanics) {

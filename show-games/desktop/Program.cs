@@ -15,7 +15,7 @@ using System.Windows.Forms;
 
 internal static class Program
 {
-    internal const string Version = "1.2.1";
+    internal const string Version = "1.2.2";
 
     [STAThread]
     private static void Main()

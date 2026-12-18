@@ -10,7 +10,7 @@ const error = document.querySelector('.graphics-error');
 for (const view of cards) {
   const preview = view.frame.parentElement;
   new ResizeObserver(() => {
-    view.frame.style.transform = `scale(${preview.clientWidth / 1280})`;
+    view.frame.style.transform = `scale(${preview.clientWidth / view.frame.clientWidth})`;
   }).observe(preview);
 
   function previewState() {

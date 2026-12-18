@@ -29,6 +29,7 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(1.95rem, 5vw, 3rem); line-height: 1.0
 .game-status[data-live="true"] { background: #d7f4ef; color: #00554e; }
 .game-preview { position: relative; aspect-ratio: 16 / 9; margin-top: .65rem; overflow: hidden; border: 1px solid #163a47; border-radius: .65rem; background: repeating-conic-gradient(#102d3a 0 25%, #193c48 0 50%) 0 / 16px 16px; }
 .game-preview iframe { position: absolute; inset: 0 auto auto 0; display: block; width: 1280px; height: 720px; border: 0; transform-origin: top left; pointer-events: none; }
+#grid .game-preview iframe { width: 1920px; height: 1080px; }
 .control { cursor: pointer; font: inherit; font-weight: 650; }
 .game-actions .control { padding-inline: .5rem; font-size: .86rem; }
 .control:disabled { opacity: .5; cursor: default; }

@@ -13,7 +13,7 @@ const editHint = get('edit-hint');
 const reset = get('reset');
 const resetDialog = get('reset-dialog');
 const cardDialog = get('card-dialog');
-const imageEditor = createImageEditor(get('image-editor'), render);
+const imageEditor = createImageEditor(get('image-editor'), document.querySelector('#grid .game-preview iframe'), render);
 const text = get('text');
 const slot = get('slot');
 const editError = get('edit-error');
@@ -96,22 +96,22 @@ function editCard(card) {
   selectedCard = card;
   get('card-title').textContent = `Карточка ${card.id}`;
   text.value = card.text;
-  imageEditor.reset(card.image);
   slot.replaceChildren(...cards.map(({ id }) => {
     const option = element('option', '', String(id));
     option.value = id;
     return option;
   }));
   slot.value = card.id;
+  imageEditor.reset(card.image, card.id);
   showMessage(editError, '');
   render();
   cardDialog.showModal();
-  text.focus();
+  slot.focus();
 }
 
 playMode.addEventListener('click', () => setMode(false));
 editMode.addEventListener('click', () => setMode(true));
-slot.addEventListener('change', render);
+slot.addEventListener('change', () => imageEditor.setSlot(Number(slot.value)));
 sideSelect.addEventListener('change', () => void command({ action: 'side', side: sideSelect.value }));
 reset.addEventListener('click', () => {
   resetDialog.returnValue = '';

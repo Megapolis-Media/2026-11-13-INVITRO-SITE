@@ -22,15 +22,18 @@
     <dialog id="grid-card-dialog" aria-labelledby="grid-card-title">
       <form id="grid-card-form" class="dialog-inner">
         <h2 id="grid-card-title"></h2>
+        <label for="grid-slot">Номер ячейки</label>
+        <select id="grid-slot" aria-describedby="grid-slot-hint"></select>
+        <p id="grid-slot-hint" class="slot-hint">При смене номера карточки поменяются местами.</p>
         <div class="image-editor" id="grid-image-editor">
           <label for="grid-image">Картинка</label>
           <input id="grid-image" type="file" accept="image/png,image/jpeg,image/webp">
-          <img class="edit-preview" id="grid-preview" alt="Текущая картинка карточки">
           <div class="image-tools" id="grid-image-tools" hidden>
-            <label class="crop-toggle"><input id="grid-crop-enabled" type="checkbox" aria-controls="grid-crop-controls"> Кадрировать под 16:9</label>
             <div class="crop-frame">
-              <canvas id="grid-crop-canvas" width="768" height="432" role="img" aria-label="Предпросмотр кадра 16:9"></canvas>
+              <canvas id="grid-crop-canvas" role="img" aria-labelledby="grid-frame-label"></canvas>
             </div>
+            <p id="grid-frame-label" class="frame-label"></p>
+            <label class="crop-toggle"><input id="grid-crop-enabled" type="checkbox" aria-controls="grid-crop-controls"> Настроить кадрирование</label>
             <div class="crop-controls" id="grid-crop-controls" hidden>
               <p>Перетащите фото внутри рамки или настройте положение ползунками.</p>
               <label for="grid-crop-zoom">Масштаб</label>
@@ -46,9 +49,6 @@
         </div>
         <label for="grid-text">Текст на дисплее</label>
         <textarea id="grid-text" rows="2" maxlength="56" required></textarea>
-        <label for="grid-slot">Номер ячейки</label>
-        <select id="grid-slot" aria-describedby="grid-slot-hint"></select>
-        <p id="grid-slot-hint" class="slot-hint">При смене номера карточки поменяются местами.</p>
         <p class="error" id="grid-edit-error" role="alert" hidden></p>
         <footer class="dialog-actions">
           <button class="control" id="grid-cancel-edit" type="button">Отмена</button>

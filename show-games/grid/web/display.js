@@ -4,7 +4,6 @@ import { displaySound } from '/game-sound.js';
 import { cabinetOutlines } from './cabinet-geometry.js';
 
 const board = document.querySelector('#board');
-const counter = document.querySelector('#counter');
 const reveal = document.querySelector('#reveal');
 const placement = document.querySelector('#placement');
 const playSound = displaySound('grid');
@@ -106,7 +105,6 @@ displayFeed('grid', state => {
       result.setAttribute('aria-hidden', String(!card.open));
     }
   }
-  counter.textContent = `Открыто ${cards.filter(card => card.open).length} из ${cards.length}`;
   if (wasVisible && visible && opened.length) reveal.textContent = opened.join('. ');
   wasVisible = visible;
 });

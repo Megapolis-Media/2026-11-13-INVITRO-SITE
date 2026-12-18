@@ -9,11 +9,14 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Игры ИНВИТРО")]
 [assembly: AssemblyProduct("Игры ИНВИТРО")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion(Program.Version + ".0")]
+[assembly: AssemblyFileVersion(Program.Version + ".0")]
+[assembly: AssemblyInformationalVersion(Program.Version)]
 
 internal static class Program
 {
+    internal const string Version = "1.2.1";
+
     [STAThread]
     private static void Main()
     {

@@ -46,7 +46,7 @@
 node show-games/build-portable.mjs 'D:\path\to\node-win-x64' 'D:\path\to\webview2-sdk'
 ```
 
-Запустите `dist/show-games/Invitro-Show-Games.exe` из папки с правом записи. Node.js, компоненты SDK и ресурсы входят в EXE. Встроенный пульт использует [системный Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution). Данные хранятся в `Invitro-Show-Games-data` рядом с EXE. Чтобы перенести подготовленные игры на другой ПК, скопируйте эту папку вместе с EXE.
+Сборка сохраняет в `dist/show-games` файл `Invitro-Show-Games-vX.Y.Z.exe` с версией из `show-games/desktop/Program.cs`. Запустите EXE из папки с правом записи. Node.js, компоненты SDK и ресурсы входят в EXE. Встроенный пульт использует [системный Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution). Данные хранятся в `Invitro-Show-Games-data` рядом с EXE. Чтобы перенести подготовленные игры на другой ПК, скопируйте эту папку вместе с EXE.
 
 ## Добавление механик
 

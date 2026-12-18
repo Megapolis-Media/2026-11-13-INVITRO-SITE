@@ -32,6 +32,4 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(1.95rem, 5vw, 3rem); line-height: 1.0
 .control { cursor: pointer; font: inherit; font-weight: 650; }
 .game-actions .control { padding-inline: .5rem; font-size: .86rem; }
 .control:disabled { opacity: .5; cursor: default; }
-.sound-control { margin-inline-start: auto; }
-.sound-control[aria-pressed=true] { color: #00554e; background: #d7f4ef; }
 .graphics-error { color: #a12e21; }

@@ -58,7 +58,6 @@ function renderDirectory(heading, showControls) {
   return adminTemplate
     .replaceAll('<!-- title -->', heading)
     .replace('<!-- controls -->', () => controls)
-    .replace('<!-- sound -->', showControls ? '<button id="game-sound" class="control sound-control" type="button" aria-pressed="false">Включить звук</button>' : '')
     .replace('<!-- game layout -->', showControls ? ' games-controls' : '')
     .replace('<!-- games -->', () => cards);
 }
@@ -158,10 +157,7 @@ try {
   const local = `http://${localHost}:${boundPort}`;
   const display = `http://${displayHost}:${boundPort}`;
   if (desktop) {
-    console.log(`SHOW_GAMES_READY ${JSON.stringify({
-      local, display, key: desktopKey,
-      displays: mechanics.map(({ id, title }) => ({ id, title })),
-    })}`);
+    console.log(`SHOW_GAMES_READY ${JSON.stringify({ local, display, key: desktopKey })}`);
   } else console.log(`Игровая панель: ${local}/admin`);
 } catch (error) {
   stop();

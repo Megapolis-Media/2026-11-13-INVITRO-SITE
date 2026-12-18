@@ -21,13 +21,31 @@ function nextCue(game, previous, state) {
   }
 }
 
-export function createGameSound(games) {
-  const previous = new Map();
-  const buffers = new Map();
+export function displaySound(game) {
+  // The operator's embedded previews are always silent.
+  if (window.parent !== window || !window.AudioContext) return () => {};
+
   let context;
+  try { context = new window.AudioContext(); }
+  catch { return () => {}; }
+  const buffers = new Map([...transitions, ...(banks[game] ?? [])].map(cue => [
+    cue,
+    fetch(`/sounds/${cue}.ogg`)
+      .then(response => response.ok ? response.arrayBuffer() : Promise.reject())
+      .then(data => context.decodeAudioData(data))
+      .catch(() => null),
+  ]));
+  let previous;
   let playing;
-  let enabled = false;
   let sequence = 0;
+
+  function resume() {
+    if (context.state !== 'running') void context.resume().catch(() => {});
+  }
+  // Browsers that block autoplay can resume on the display's first interaction.
+  resume();
+  window.addEventListener('click', resume);
+  window.addEventListener('keydown', resume);
 
   function releaseVoice() {
     if (!playing) return;
@@ -38,29 +56,10 @@ export function createGameSound(games) {
     playing = undefined;
   }
 
-  function setEnabled(value) {
-    enabled = value;
-    if (!enabled) {
-      sequence++;
-      releaseVoice();
-      return;
-    }
-    if (!window.AudioContext) return;
-    context ??= new AudioContext();
-    void context.resume().catch(() => {});
-    for (const cue of [...transitions, ...games.flatMap(game => banks[game] ?? [])]) {
-      if (buffers.has(cue)) continue;
-      buffers.set(cue, fetch(`/sounds/${cue}.ogg`)
-        .then(response => response.ok ? response.arrayBuffer() : Promise.reject())
-        .then(data => context.decodeAudioData(data))
-        .catch(() => null));
-    }
-  }
-
-  async function update(game, state) {
-    const cue = nextCue(game, previous.get(game), state);
-    previous.set(game, state);
-    if (!enabled || !cue || context?.state !== 'running') return;
+  return async state => {
+    const cue = nextCue(game, previous, state);
+    previous = state;
+    if (!cue || context.state !== 'running') return;
     const request = ++sequence;
     const buffer = await buffers.get(cue);
     if (!buffer || request !== sequence || context.state !== 'running') return;
@@ -73,15 +72,5 @@ export function createGameSound(games) {
     source.onended = () => { if (playing === voice) playing = undefined; };
     playing = voice;
     source.start();
-  }
-
-  return { setEnabled, update };
-}
-
-export function displaySound(game) {
-  if (window.parent !== window || new URLSearchParams(location.search).get('audio') !== '1') return () => {};
-  const sound = createGameSound([game]);
-  sound.setEnabled(true);
-  window.addEventListener('click', () => sound.setEnabled(true), { once: true });
-  return state => void sound.update(game, state);
+  };
 }

@@ -39,7 +39,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   --screen-inset: clamp(.48rem, 1.25vmin, 1.15rem);
   --board-gap: clamp(.32rem, .94vmin, .85rem);
   --footer-height: clamp(1.85rem, 4.2vmin, 3.3rem);
-  --bevel: clamp(.3rem, 1.25vmin, 1rem);
   /* The shoulder follows row four of the board after accounting for the casing, gaps and footer. */
   --shoulder: calc(75% + (var(--rim) - 2 * var(--screen-inset) - 4px + 3 * var(--board-gap) - 3 * var(--footer-height)) / 4);
   --foot-inset: calc((100% + var(--board-gap) - 2 * (var(--rim) + var(--screen-inset) + 2px)) / 3);
@@ -49,9 +48,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   padding: var(--rim) var(--rim) 0;
 }
 .cabinet-screen {
-  --bevel: clamp(.2rem, .8vmin, .65rem);
+  --footer-taper: .75;
   --shoulder: calc(75% + (3 * var(--board-gap) - 2 * (var(--screen-inset) + 1px)) / 4 - .55 * var(--rim));
-  --foot-inset: calc((100% + var(--board-gap) - 2 * (var(--screen-inset) + 1px)) / 3);
+  /* The screen stops above the footer, where the diagonal is still wider. */
+  --foot-inset: calc((100% + var(--board-gap) - 2 * (var(--screen-inset) + 1px)) / 3 - var(--footer-taper) * var(--footer-height));
   padding: var(--screen-inset);
   border: 1px solid #060f19;
   border-radius: clamp(.8rem, 2.25vmin, 2rem);
@@ -61,18 +61,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .cabinet, .cabinet-screen {
   clip-path: polygon(
     0 0, 100% 0,
-    100% calc(var(--shoulder) - var(--bevel)),
-    calc(100% - var(--bevel)) var(--shoulder),
-    calc(100% - var(--foot-inset) + var(--bevel)) var(--shoulder),
-    calc(100% - var(--foot-inset)) calc(var(--shoulder) + var(--bevel)),
-    calc(100% - var(--foot-inset)) calc(100% - var(--bevel)),
-    calc(100% - var(--foot-inset) - var(--bevel)) 100%,
-    calc(var(--foot-inset) + var(--bevel)) 100%,
-    var(--foot-inset) calc(100% - var(--bevel)),
-    var(--foot-inset) calc(var(--shoulder) + var(--bevel)),
-    calc(var(--foot-inset) - var(--bevel)) var(--shoulder),
-    var(--bevel) var(--shoulder),
-    0 calc(var(--shoulder) - var(--bevel))
+    100% var(--shoulder),
+    calc(100% - var(--foot-inset)) 100%,
+    var(--foot-inset) 100%,
+    0 var(--shoulder)
   );
 }
 .board {
@@ -210,9 +202,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (max-width: 700px) {
   .grid-cast .cabinet {
     --rim: .2rem; --screen-inset: .2rem; --board-gap: .14rem; --footer-height: 1.3rem;
-    --bevel: .3rem; border-radius: .45rem;
+    border-radius: .45rem;
   }
-  .grid-cast .cabinet-screen { --bevel: .2rem; border-radius: .35rem; }
+  .grid-cast .cabinet-screen { --footer-taper: .55; border-radius: .35rem; }
   .grid-cast .tile { aspect-ratio: .88; border-radius: .2rem; }
   .grid-cast .tile-number { font-size: clamp(.85rem, 3.75vw, 2rem); }
   .grid-cast .tile-caption { padding: .12em; font-size: clamp(.36rem, 1.17vw, .73rem); border-top-width: 1px; }

@@ -32,25 +32,53 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   white-space: nowrap;
 }
 
+.grid-cast { filter: drop-shadow(0 .55vmin .85vmin #020b14b8); }
 .grid-cast .cabinet { width: 100%; margin: 0; }
 .cabinet {
   --rim: clamp(.5rem, 1.5vmin, 1.35rem);
+  --screen-inset: clamp(.48rem, 1.25vmin, 1.15rem);
+  --board-gap: clamp(.32rem, .94vmin, .85rem);
+  --footer-height: clamp(1.85rem, 4.2vmin, 3.3rem);
+  --bevel: clamp(.3rem, 1.25vmin, 1rem);
+  /* The shoulder follows row four of the board after accounting for the casing, gaps and footer. */
+  --shoulder: calc(75% + (var(--rim) - 2 * var(--screen-inset) - 4px + 3 * var(--board-gap) - 3 * var(--footer-height)) / 4);
+  --foot-inset: calc((100% + var(--board-gap) - 2 * (var(--rim) + var(--screen-inset) + 2px)) / 3);
   width: min(100%, 78svh, 54rem);
   justify-self: end;
   margin-block: 1rem;
   padding: var(--rim) var(--rim) 0;
 }
 .cabinet-screen {
-  padding: clamp(.48rem, 1.25vmin, 1.15rem);
+  --bevel: clamp(.2rem, .8vmin, .65rem);
+  --shoulder: calc(75% + (3 * var(--board-gap) - 2 * (var(--screen-inset) + 1px)) / 4 - .55 * var(--rim));
+  --foot-inset: calc((100% + var(--board-gap) - 2 * (var(--screen-inset) + 1px)) / 3);
+  padding: var(--screen-inset);
   border: 1px solid #060f19;
   border-radius: clamp(.8rem, 2.25vmin, 2rem);
   background: #041f2d;
   box-shadow: inset 0 0 1.2rem #010c14, 0 1px 2px #eff7f8;
 }
+.cabinet, .cabinet-screen {
+  clip-path: polygon(
+    0 0, 100% 0,
+    100% calc(var(--shoulder) - var(--bevel)),
+    calc(100% - var(--bevel)) var(--shoulder),
+    calc(100% - var(--foot-inset) + var(--bevel)) var(--shoulder),
+    calc(100% - var(--foot-inset)) calc(var(--shoulder) + var(--bevel)),
+    calc(100% - var(--foot-inset)) calc(100% - var(--bevel)),
+    calc(100% - var(--foot-inset) - var(--bevel)) 100%,
+    calc(var(--foot-inset) + var(--bevel)) 100%,
+    var(--foot-inset) calc(100% - var(--bevel)),
+    var(--foot-inset) calc(var(--shoulder) + var(--bevel)),
+    calc(var(--foot-inset) - var(--bevel)) var(--shoulder),
+    var(--bevel) var(--shoulder),
+    0 calc(var(--shoulder) - var(--bevel))
+  );
+}
 .board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(.32rem, .94vmin, .85rem);
+  gap: var(--board-gap);
   padding: 0;
   margin: 0;
   list-style: none;
@@ -166,26 +194,31 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .cabinet-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: clamp(1.85rem, 4.2vmin, 3.3rem);
-  padding-inline: .35rem;
+  justify-content: center;
+  gap: clamp(.19rem, .65vmin, .45rem);
+  width: 38%;
+  height: var(--footer-height);
+  margin-inline: auto;
   color: var(--navy);
   font-size: clamp(.7rem, 1.7vmin, 1.2rem);
   font-weight: 750;
   font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  text-align: center;
 }
-.signal { width: .56em; height: .56em; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 2px #68341542; }
+.signal { flex: none; width: .56em; height: .56em; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 2px #68341542; }
 @media (max-width: 700px) {
-  .grid-cast .cabinet { --rim: .2rem; border-radius: .45rem; }
-  .grid-cast .cabinet-screen { padding: .2rem; border-radius: .35rem; }
-  .grid-cast .board { gap: .14rem; }
+  .grid-cast .cabinet {
+    --rim: .2rem; --screen-inset: .2rem; --board-gap: .14rem; --footer-height: 1.3rem;
+    --bevel: .3rem; border-radius: .45rem;
+  }
+  .grid-cast .cabinet-screen { --bevel: .2rem; border-radius: .35rem; }
   .grid-cast .tile { aspect-ratio: .88; border-radius: .2rem; }
   .grid-cast .tile-number { font-size: clamp(.85rem, 3.75vw, 2rem); }
   .grid-cast .tile-caption { padding: .12em; font-size: clamp(.36rem, 1.17vw, .73rem); border-top-width: 1px; }
   .grid-cast .tile-caption-compact { font-size: clamp(.32rem, .92vw, .58rem); }
   .grid-cast .tile-index { font-size: .50rem; }
-  .grid-cast .cabinet-footer { min-height: 1.3rem; padding-inline: .12rem; font-size: clamp(.47rem, 1.15vw, .7rem); }
+  .grid-cast .cabinet-footer { font-size: clamp(.47rem, 1.15vw, .7rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

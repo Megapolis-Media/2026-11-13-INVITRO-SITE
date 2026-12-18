@@ -28,49 +28,99 @@ const tiles = numbers.map(id => {
   return { tile, cover, result, picture, caption };
 });
 
-function roundedTrapezoid(width, height, inset, radius) {
-  const slant = Math.hypot(inset, height);
-  const dx = inset / slant;
-  const dy = height / slant;
+function roundedTrapezoid(width, height, taper, radius, { inset = 0, shoulder = 0 } = {}) {
+  const slope = taper / (height - shoulder);
+  // An equal inset from the sloping edges moves the upper corners farther in.
+  const sideFactor = slope + Math.hypot(1, slope);
+  const padding = Math.min(inset, height / 4, width / (4 * sideFactor));
+  const left = padding * sideFactor;
+  const right = width - left;
+  const base = height - padding;
+  const faceHeight = base - shoulder - padding;
+  const faceTaper = slope * faceHeight;
+  const slant = Math.hypot(faceTaper, faceHeight);
+  const dx = faceTaper / slant;
+  const dy = faceHeight / slant;
   const topFactor = (1 + dx) / dy;
   const bottomFactor = (1 - dx) / dy;
   const corner = Math.min(
     radius,
-    width / (2 * topFactor),
-    (width - 2 * inset) / (2 * bottomFactor),
+    (right - left) / (2 * topFactor),
+    (right - left - 2 * faceTaper) / (2 * bottomFactor),
     slant / (topFactor + bottomFactor),
   );
   const top = corner * topFactor;
   const bottom = corner * bottomFactor;
   const upperX = top * dx;
-  const upperY = top * dy;
-  const lowerX = inset - bottom * dx;
-  const lowerY = height - bottom * dy;
+  const upperY = shoulder + padding + top * dy;
+  const lowerX = faceTaper - bottom * dx;
+  const lowerY = base - bottom * dy;
   const arc = `A ${corner} ${corner} 0 0 1`;
-  return `path("M ${top} 0 H ${width - top}
-    ${arc} ${width - upperX} ${upperY}
-    L ${width - lowerX} ${lowerY} ${arc} ${width - inset - bottom} ${height}
-    H ${inset + bottom} ${arc} ${lowerX} ${lowerY}
-    L ${upperX} ${upperY} ${arc} ${top} 0 Z")`.replace(/\s+/g, ' ');
+  const start = shoulder
+    ? `M 0 0 H ${width} V ${shoulder}`
+    : `M ${left + top} ${padding} H ${right - top} ${arc} ${right - upperX} ${upperY}`;
+  const end = shoulder
+    ? `L 0 ${shoulder} Z`
+    : `L ${left + upperX} ${upperY} ${arc} ${left + top} ${padding} Z`;
+  return `${start}
+    L ${right - lowerX} ${lowerY} ${arc} ${right - faceTaper - bottom} ${base}
+    H ${left + faceTaper + bottom} ${arc} ${left + lowerX} ${lowerY}
+    ${end}`.replace(/\s+/g, ' ');
+}
+
+function setFrameOutline(frame, style, shoulder, taper) {
+  const path = roundedTrapezoid(
+    parseFloat(style.width),
+    parseFloat(style.height),
+    taper,
+    parseFloat(style.borderBottomLeftRadius),
+    { shoulder },
+  );
+  frame.style.setProperty('--frame-outline', `path("${path}")`);
 }
 
 const lastTile = tiles.at(-1).tile;
-new ResizeObserver(() => {
+const screenFrame = board.parentElement;
+const cabinetFrame = screenFrame.parentElement;
+const lens = element('span', 'tile-lens');
+lens.setAttribute('aria-hidden', 'true');
+lastTile.append(lens);
+const frameResize = new ResizeObserver(() => {
   const tile = getComputedStyle(lastTile);
   const width = parseFloat(tile.width);
   const height = parseFloat(tile.height);
   if (width <= 4 || height <= 2) return;
-  const screen = getComputedStyle(board.parentElement);
+  const screen = getComputedStyle(screenFrame);
+  const cabinet = getComputedStyle(cabinetFrame);
   const gap = parseFloat(getComputedStyle(board).columnGap);
   const footer = parseFloat(getComputedStyle(counter.parentElement).height);
   const inset = parseFloat(screen.paddingLeft);
-  const taper = Math.max(0, (width + gap) / 3 - Number(screen.getPropertyValue('--footer-taper')) * (footer + inset));
+  const boardInset = inset + parseFloat(screen.borderTopWidth);
+  const rim = parseFloat(cabinet.paddingTop);
+  const fourthRow = 3 * (height + gap);
+  const frameTaper = (width + gap) / 3;
+  const footerTaper = Number(screen.getPropertyValue('--footer-taper'));
+  const taper = Math.max(0, frameTaper - footerTaper * (footer + inset));
   const radius = parseFloat(tile.borderTopLeftRadius);
+  const outline = roundedTrapezoid(width, height, taper, radius);
+  // Both layers sit inside the 1px border with another pixel of horizontal inset.
+  const faceWidth = width - 4;
+  const faceHeight = height - 2;
+  const faceTaper = Math.max(0, taper - 1);
+  const face = roundedTrapezoid(faceWidth, faceHeight, faceTaper, radius - 1);
+  const lensInset = parseFloat(getComputedStyle(lens).paddingTop);
+  const lensOutline = roundedTrapezoid(faceWidth, faceHeight, faceTaper, radius, { inset: lensInset });
+  const lensInner = roundedTrapezoid(faceWidth, faceHeight, faceTaper, radius - 1, { inset: lensInset + 1 });
   lastTile.style.setProperty('--tile-taper', `${taper}px`);
-  lastTile.style.setProperty('--tile-outline', roundedTrapezoid(width, height, taper, radius));
-  // The face sits inside the 1px border with another pixel of horizontal inset.
-  lastTile.style.setProperty('--tile-face-outline', roundedTrapezoid(width - 4, height - 2, Math.max(0, taper - 1), radius - 1));
-}).observe(lastTile, { box: 'border-box' });
+  lastTile.style.setProperty('--tile-outline', `path("${outline}")`);
+  lastTile.style.setProperty('--tile-face-outline', `path("${face}")`);
+  lens.style.setProperty('--tile-lens-outline', `path("${lensOutline}")`);
+  lens.style.setProperty('--tile-lens-border', `path(evenodd, "${lensOutline} ${lensInner}")`);
+  setFrameOutline(cabinetFrame, cabinet, fourthRow + boardInset + rim + parseFloat(cabinet.borderTopWidth), frameTaper);
+  setFrameOutline(screenFrame, screen, fourthRow + boardInset - .55 * rim, frameTaper - footerTaper * footer);
+});
+frameResize.observe(lastTile, { box: 'border-box' });
+frameResize.observe(cabinetFrame, { box: 'border-box' });
 
 let wasVisible = false;
 

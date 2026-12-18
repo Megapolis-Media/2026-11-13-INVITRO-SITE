@@ -59,13 +59,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   box-shadow: inset 0 0 1.2rem #010c14, 0 1px 2px #eff7f8;
 }
 .cabinet, .cabinet-screen {
-  clip-path: polygon(
+  --frame-outline: polygon(
     0 0, 100% 0,
     100% var(--shoulder),
     calc(100% - var(--foot-inset)) 100%,
     var(--foot-inset) 100%,
     0 var(--shoulder)
   );
+  clip-path: var(--frame-outline);
 }
 .board {
   display: grid;
@@ -79,6 +80,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .tile {
   --tile-edge: #5ec8d9a8;
   --tile-face: linear-gradient(152deg, #117c91, #064357 74%, #052c3e);
+  --lens-inset: clamp(.25rem, .65vmin, .75rem);
+  --lens-border: #92bfc73a;
+  --lens-gloss: linear-gradient(155deg, #81e3f223, transparent 45%);
   --shutter-light: #9de7ef;
   --reveal-time: .49s;
   position: relative;
@@ -96,10 +100,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .tile[data-open="false"]::before {
   content: "";
   position: absolute;
-  inset: clamp(.25rem, .65vmin, .75rem);
-  border: 1px solid #92bfc73a;
+  inset: var(--lens-inset);
+  border: 1px solid var(--lens-border);
   border-radius: inherit;
-  background: linear-gradient(155deg, #81e3f223, transparent 45%);
+  background: var(--lens-gloss);
 }
 .grid-cast .tile[data-slot="10"] {
   /* Match the screen's diagonal at the bottom of the fourth row. */
@@ -118,6 +122,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   border-radius: inherit;
   background: var(--tile-face);
   clip-path: var(--tile-face-outline, var(--tile-outline));
+}
+.tile-lens {
+  position: absolute;
+  inset: 0 1px;
+  padding: var(--lens-inset);
+  pointer-events: none;
+  visibility: hidden;
+  background: var(--lens-gloss);
+  clip-path: var(--tile-lens-outline, inset(100%));
+}
+.tile[data-open="false"] .tile-lens { visibility: visible; }
+.tile-lens::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lens-border);
+  clip-path: var(--tile-lens-border, inset(100%));
 }
 .tile-number {
   z-index: 1;

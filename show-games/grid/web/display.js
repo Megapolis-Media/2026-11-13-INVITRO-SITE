@@ -27,6 +27,51 @@ const tiles = numbers.map(id => {
   board.append(tile);
   return { tile, cover, result, picture, caption };
 });
+
+function roundedTrapezoid(width, height, inset, radius) {
+  const slant = Math.hypot(inset, height);
+  const dx = inset / slant;
+  const dy = height / slant;
+  const topFactor = (1 + dx) / dy;
+  const bottomFactor = (1 - dx) / dy;
+  const corner = Math.min(
+    radius,
+    width / (2 * topFactor),
+    (width - 2 * inset) / (2 * bottomFactor),
+    slant / (topFactor + bottomFactor),
+  );
+  const top = corner * topFactor;
+  const bottom = corner * bottomFactor;
+  const upperX = top * dx;
+  const upperY = top * dy;
+  const lowerX = inset - bottom * dx;
+  const lowerY = height - bottom * dy;
+  const arc = `A ${corner} ${corner} 0 0 1`;
+  return `path("M ${top} 0 H ${width - top}
+    ${arc} ${width - upperX} ${upperY}
+    L ${width - lowerX} ${lowerY} ${arc} ${width - inset - bottom} ${height}
+    H ${inset + bottom} ${arc} ${lowerX} ${lowerY}
+    L ${upperX} ${upperY} ${arc} ${top} 0 Z")`.replace(/\s+/g, ' ');
+}
+
+const lastTile = tiles.at(-1).tile;
+new ResizeObserver(() => {
+  const tile = getComputedStyle(lastTile);
+  const width = parseFloat(tile.width);
+  const height = parseFloat(tile.height);
+  if (width <= 4 || height <= 2) return;
+  const screen = getComputedStyle(board.parentElement);
+  const gap = parseFloat(getComputedStyle(board).columnGap);
+  const footer = parseFloat(getComputedStyle(counter.parentElement).height);
+  const inset = parseFloat(screen.paddingLeft);
+  const taper = Math.max(0, (width + gap) / 3 - Number(screen.getPropertyValue('--footer-taper')) * (footer + inset));
+  const radius = parseFloat(tile.borderTopLeftRadius);
+  lastTile.style.setProperty('--tile-taper', `${taper}px`);
+  lastTile.style.setProperty('--tile-outline', roundedTrapezoid(width, height, taper, radius));
+  // The face sits inside the 1px border with another pixel of horizontal inset.
+  lastTile.style.setProperty('--tile-face-outline', roundedTrapezoid(width - 4, height - 2, Math.max(0, taper - 1), radius - 1));
+}).observe(lastTile, { box: 'border-box' });
+
 let wasVisible = false;
 
 displayFeed('grid', state => {

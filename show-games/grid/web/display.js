@@ -40,7 +40,10 @@ displayFeed('grid', state => {
     const wasOpen = tile.dataset.open === 'true';
     if (card.open) {
       if (picture.getAttribute('src') !== card.image) picture.src = card.image;
-      if (caption.textContent !== card.text) caption.textContent = card.text;
+      if (caption.textContent !== card.text) {
+        caption.textContent = card.text;
+        caption.classList.toggle('tile-caption-compact', card.text.length > 32);
+      }
       if (!wasOpen) opened.push(`Ячейка ${card.id}. ${card.text}`);
     }
     if (wasOpen !== card.open) {

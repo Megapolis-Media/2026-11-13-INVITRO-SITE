@@ -38,46 +38,6 @@
       ]
     },
     {
-      "file": "grid-finale.ogg",
-      "durationSeconds": 1.42,
-      "peakDbfs": -5.9,
-      "mixGainDb": -3.0,
-      "layers": [
-        {
-          "design": "thump/soft",
-          "seed": 1829,
-          "onsetMs": 28,
-          "gainDb": -6,
-          "lufs": -23
-        },
-        {
-          "design": "send/swoosh",
-          "seed": 1821,
-          "onsetMs": 0,
-          "gainDb": -4,
-          "dur": 0.32,
-          "lufs": -23
-        },
-        {
-          "design": "toggle/key_down",
-          "seed": 1822,
-          "onsetMs": 99,
-          "gainDb": -4,
-          "lufs": -22
-        },
-        {
-          "design": "level_up/fanfare",
-          "seed": 1825,
-          "onsetMs": 235,
-          "gainDb": 0,
-          "pitch": "D5",
-          "voice": "kalimba",
-          "dur": 1.45,
-          "lufs": -19
-        }
-      ]
-    },
-    {
       "file": "grid-reset.ogg",
       "durationSeconds": 0.5,
       "peakDbfs": -8.0,

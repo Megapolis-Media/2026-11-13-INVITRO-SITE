@@ -11,7 +11,7 @@ export const staticFiles = new Map(Object.entries({
   '/cast.css': 'show-games/web/cast.css',
   '/questions-display.js': 'show-games/web/questions-display.js',
 }));
-for (const cue of ['grid-open', 'grid-finale', 'grid-reset', 'poll-question', 'poll-correct', 'poll-wrong', 'studio-in', 'studio-out']) {
+for (const cue of ['grid-open', 'grid-reset', 'poll-question', 'poll-correct', 'poll-wrong', 'studio-in', 'studio-out']) {
   staticFiles.set(`/sounds/${cue}.ogg`, `show-games/sounds/${cue}.ogg`);
 }
 export const displayFiles = new Set(staticFiles.keys());

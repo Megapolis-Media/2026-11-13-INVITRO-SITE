@@ -1,5 +1,5 @@
 const banks = {
-  grid: ['grid-open', 'grid-finale', 'grid-reset'],
+  grid: ['grid-open', 'grid-reset'],
   poll: ['poll-question', 'poll-correct', 'poll-wrong'],
 };
 const transitions = ['studio-in', 'studio-out'];
@@ -10,9 +10,7 @@ function nextCue(game, previous, state) {
   if (game === 'poll' && state.roundId && state.roundId !== previous.roundId) return 'poll-question';
   if (!previous.visible) return 'studio-in';
   if (game === 'grid') {
-    const opened = state.cards.filter((card, index) => card.open && !previous.cards[index]?.open);
-    if (opened.some(card => card.id === state.cards.length)) return 'grid-finale';
-    if (opened.length) return 'grid-open';
+    if (state.cards.some((card, index) => card.open && !previous.cards[index]?.open)) return 'grid-open';
     if (previous.cards.some(card => card.open) && state.cards.every(card => !card.open)) return 'grid-reset';
   }
   if (game === 'poll') {

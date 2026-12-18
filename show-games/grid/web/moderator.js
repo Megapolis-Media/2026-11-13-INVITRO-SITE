@@ -102,7 +102,7 @@ function editCard(card) {
     return option;
   }));
   slot.value = card.id;
-  imageEditor.reset(card.image, card.id);
+  imageEditor.reset(card.image, card.id, card.framing);
   showMessage(editError, '');
   render();
   cardDialog.showModal();
@@ -128,7 +128,10 @@ cardDialog.addEventListener('close', () => {
 get('card-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (save.disabled) return;
-  const payload = { action: 'edit', id: selectedCard.id, targetId: Number(slot.value), text: text.value.trim() };
+  const payload = {
+    action: 'edit', id: selectedCard.id, targetId: Number(slot.value), text: text.value.trim(),
+    framing: imageEditor.framing,
+  };
   try {
     const image = imageEditor.imageForSave();
     if (image) payload.image = image;

@@ -39,17 +39,18 @@ export function createImageEditor(root, preview, onChange) {
   const find = id => root.querySelector('#grid-' + id);
   const input = find('image');
   const tools = find('image-tools');
-  const crop = find('crop-enabled');
   const canvas = find('crop-canvas');
   const frameLabel = find('frame-label');
-  const controls = find('crop-controls');
   const zoom = find('crop-zoom');
+  const zoomValue = find('crop-zoom-value');
   const horizontal = find('crop-x');
   const vertical = find('crop-y');
+  const resetFrame = find('crop-reset');
   const status = find('image-status');
   const error = find('image-error');
   const context = canvas.getContext('2d');
   let saved;
+  let savedFraming;
   let upload;
   let slot;
   let frame;
@@ -57,13 +58,17 @@ export function createImageEditor(root, preview, onChange) {
   let revision = 0;
   let drag;
 
+  function setFraming({ zoom: scale = 100, x = 50, y = 50 } = {}) {
+    zoom.value = scale;
+    horizontal.value = x;
+    vertical.value = y;
+  }
+
   function clearUpload() {
     upload?.close();
     upload = undefined;
     drag = undefined;
-    crop.checked = false;
-    zoom.value = 100;
-    horizontal.value = vertical.value = 50;
+    setFraming(savedFraming);
   }
 
   function setSlot(id) {
@@ -86,9 +91,10 @@ export function createImageEditor(root, preview, onChange) {
     onChange();
   }
 
-  function reset(savedImage, id) {
+  function reset(savedImage, id, framing) {
     revision++;
     loading = false;
+    savedFraming = framing;
     clearUpload();
     saved = undefined;
     slot = undefined;
@@ -117,7 +123,7 @@ export function createImageEditor(root, preview, onChange) {
     const sourceWidth = photo.naturalWidth ?? photo.width;
     const sourceHeight = photo.naturalHeight ?? photo.height;
     const coverage = Math.max(frame.width / sourceWidth, frame.height / sourceHeight);
-    const scale = coverage * (crop.checked ? Number(zoom.value) / 100 : 1);
+    const scale = coverage * Number(zoom.value) / 100;
     const width = sourceWidth * scale;
     const height = sourceHeight * scale;
     return {
@@ -127,30 +133,24 @@ export function createImageEditor(root, preview, onChange) {
     };
   }
 
-  function drawPhoto(target, photo, geometry) {
-    const { width, height, overflowX, overflowY } = geometry;
-    const x = crop.checked ? Number(horizontal.value) / 100 : .5;
-    const y = crop.checked ? Number(vertical.value) / 100 : .5;
-    target.drawImage(photo, -overflowX * x, -overflowY * y, width, height);
-  }
-
   function paint() {
     const photo = currentPhoto();
     tools.hidden = !frame || !photo;
     if (tools.hidden) return;
-    controls.hidden = !crop.checked;
-    tools.dataset.crop = String(crop.checked);
+    zoomValue.value = `${zoom.value}%`;
+    resetFrame.disabled = zoom.value === '100' && horizontal.value === '50' && vertical.value === '50';
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.save();
     context.scale(canvas.width / frame.width, canvas.height / frame.height);
     context.clip(frame.outline);
     context.fillStyle = '#082f45';
     context.fillRect(0, 0, frame.width, frame.height);
-    const geometry = cropGeometry(photo);
-    drawPhoto(context, photo, geometry);
-    if (crop.checked) {
-      horizontal.disabled = geometry.overflowX < .01;
-      vertical.disabled = geometry.overflowY < .01;
+    const { width, height, overflowX, overflowY } = cropGeometry(photo);
+    horizontal.disabled = overflowX < .01;
+    vertical.disabled = overflowY < .01;
+    tools.dataset.canPan = String(!horizontal.disabled || !vertical.disabled);
+    context.drawImage(photo, -overflowX * horizontal.value / 100, -overflowY * vertical.value / 100, width, height);
+    if (drag) {
       context.strokeStyle = '#fff7';
       context.lineWidth = 1;
       context.beginPath();
@@ -185,6 +185,7 @@ export function createImageEditor(root, preview, onChange) {
         return;
       }
       upload = bitmap;
+      setFraming();
       paint();
     } catch (failure) {
       if (request !== revision) return;
@@ -200,13 +201,19 @@ export function createImageEditor(root, preview, onChange) {
     }
   });
 
-  crop.addEventListener('change', paint);
   for (const slider of [zoom, horizontal, vertical]) slider.addEventListener('input', paint);
+  resetFrame.addEventListener('click', () => {
+    setFraming();
+    paint();
+  });
 
   canvas.addEventListener('pointerdown', event => {
     const photo = currentPhoto();
-    if (!photo || !frame || !crop.checked || !event.isPrimary || event.button !== 0) return;
+    if (!photo || !frame || !event.isPrimary || event.button !== 0 || (horizontal.disabled && vertical.disabled)) return;
     const bounds = canvas.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) * frame.width / bounds.width;
+    const y = (event.clientY - bounds.top) * frame.height / bounds.height;
+    if (!context.isPointInPath(frame.outline, x, y)) return;
     const { overflowX, overflowY } = cropGeometry(photo);
     drag = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
@@ -215,6 +222,7 @@ export function createImageEditor(root, preview, onChange) {
       yScale: overflowY > .01 ? frame.height * 100 / (bounds.height * overflowY) : 0,
     };
     canvas.setPointerCapture(event.pointerId);
+    paint();
   });
   canvas.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
@@ -222,28 +230,24 @@ export function createImageEditor(root, preview, onChange) {
     vertical.value = drag.top - (event.clientY - drag.y) * drag.yScale;
     paint();
   });
-  canvas.addEventListener('lostpointercapture', () => { drag = undefined; });
+  canvas.addEventListener('lostpointercapture', () => {
+    drag = undefined;
+    paint();
+  });
 
   function imageForSave() {
-    const photo = currentPhoto();
-    if (!photo || (!crop.checked && !upload)) return undefined;
+    if (!upload) return undefined;
     const output = document.createElement('canvas');
-    const target = output.getContext('2d');
-    if (crop.checked) {
-      if (!frame) throw new Error('Дождитесь загрузки предпросмотра ячейки.');
-      // Save the rectangular photograph so it can also be moved to another slot.
-      output.width = canvas.width;
-      output.height = canvas.height;
-      target.scale(output.width / frame.width, output.height / frame.height);
-      drawPhoto(target, photo, cropGeometry(photo));
-    } else {
-      const scale = Math.min(1, 768 / Math.max(upload.width, upload.height));
-      output.width = Math.max(1, Math.round(upload.width * scale));
-      output.height = Math.max(1, Math.round(upload.height * scale));
-      target.drawImage(upload, 0, 0, output.width, output.height);
-    }
+    const scale = Math.min(1, 768 / Math.max(upload.width, upload.height));
+    output.width = Math.max(1, Math.round(upload.width * scale));
+    output.height = Math.max(1, Math.round(upload.height * scale));
+    output.getContext('2d').drawImage(upload, 0, 0, output.width, output.height);
     return encodeWebp(output);
   }
 
-  return { reset, setSlot, imageForSave, get loading() { return loading || Boolean((upload || crop.checked) && !frame); } };
+  return {
+    reset, setSlot, imageForSave,
+    get framing() { return { zoom: Number(zoom.value), x: Number(horizontal.value), y: Number(vertical.value) }; },
+    get loading() { return loading || Boolean(upload && !frame); },
+  };
 }

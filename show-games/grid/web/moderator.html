@@ -33,15 +33,18 @@
               <canvas id="grid-crop-canvas" role="img" aria-labelledby="grid-frame-label"></canvas>
             </div>
             <p id="grid-frame-label" class="frame-label"></p>
-            <label class="crop-toggle"><input id="grid-crop-enabled" type="checkbox" aria-controls="grid-crop-controls"> Настроить кадрирование</label>
-            <div class="crop-controls" id="grid-crop-controls" hidden>
+            <div class="crop-controls">
               <p>Перетащите фото внутри рамки или настройте положение ползунками.</p>
               <label for="grid-crop-zoom">Масштаб</label>
-              <input id="grid-crop-zoom" type="range" min="100" max="400" value="100">
+              <div class="crop-scale">
+                <input id="grid-crop-zoom" type="range" min="100" max="400" value="100">
+                <output id="grid-crop-zoom-value" for="grid-crop-zoom">100%</output>
+              </div>
               <label for="grid-crop-x">По горизонтали</label>
               <input id="grid-crop-x" type="range" min="0" max="100" value="50">
               <label for="grid-crop-y">По вертикали</label>
               <input id="grid-crop-y" type="range" min="0" max="100" value="50">
+              <button id="grid-crop-reset" class="control crop-reset" type="button">Сбросить кадр</button>
             </div>
           </div>
           <p id="grid-image-status" class="image-status" role="status" hidden></p>

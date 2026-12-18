@@ -91,6 +91,11 @@ displayFeed('grid', state => {
     const wasOpen = tile.dataset.open === 'true';
     if (card.open) {
       if (picture.getAttribute('src') !== card.image) picture.src = card.image;
+      const { zoom = 100, x = 50, y = 50 } = card.framing ?? {};
+      picture.style.width = picture.style.height = `${zoom}%`;
+      picture.style.left = `${(100 - zoom) * x / 100}%`;
+      picture.style.top = `${(100 - zoom) * y / 100}%`;
+      picture.style.objectPosition = `${x}% ${y}%`;
       if (caption.textContent !== card.text) {
         caption.textContent = card.text;
         caption.classList.toggle('tile-caption-compact', card.text.length > 32);

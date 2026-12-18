@@ -21,6 +21,12 @@ function validText(text) {
   return typeof text === 'string' && text.trim().length > 0 && text.trim().length <= textLimit;
 }
 
+function validFraming(value) {
+  const { zoom, x, y } = value ?? {};
+  return Number.isInteger(zoom) && zoom >= 100 && zoom <= 400 &&
+    [x, y].every(position => Number.isInteger(position) && position >= 0 && position <= 100);
+}
+
 function restore(value) {
   const state = Array.isArray(value) ? { cards: value, visible: true, side: 'right' } : value;
   const cards = state?.cards;
@@ -28,6 +34,7 @@ function restore(value) {
     (cards.length !== initialCards.length - 1 && cards.length !== initialCards.length) || !cards.every((card, index) =>
     card?.id === index + 1 && validText(card.text) && typeof card.open === 'boolean' &&
     Number.isSafeInteger(card.imageVersion) && card.imageVersion >= 0 &&
+    (card.framing === undefined || validFraming(card.framing)) &&
     (Object.hasOwn(siteAssets, card.image) || parseUpload(card.image)))) throw new Error('Invalid card data');
   return { ...state, side: overlaySide(state.side), cards: [...cards, ...initialCards.slice(cards.length)] };
 }
@@ -44,9 +51,16 @@ function action(state, command) {
   if (card.open) throw new RequestError(409, 'Сначала сбросьте поле, чтобы изменить открытую карточку.');
   if (!validText(command.text)) throw new RequestError(422, `Введите текст карточки длиной до ${textLimit} символов.`);
   if (command.image !== undefined) parseUpload(command.image);
+  let framing = command.image === undefined ? card.framing : undefined;
+  if (command.framing !== undefined) {
+    if (!validFraming(command.framing)) throw new RequestError(422, 'Проверьте масштаб и положение картинки.');
+    const { zoom, x, y } = command.framing;
+    framing = { zoom, x, y };
+  }
   const updated = {
     ...card, text: command.text.trim(), image: command.image ?? card.image,
     imageVersion: command.image ? card.imageVersion + 1 : card.imageVersion,
+    framing,
   };
   const targetId = command.targetId ?? card.id;
   if (!Number.isInteger(targetId) || !cards[targetId - 1]) throw new RequestError(422, 'Выберите номер ячейки из списка.');
@@ -58,9 +72,9 @@ function action(state, command) {
 }
 
 function project(state, moderator) {
-  return { ...state, cards: state.cards.map(({ id, open, text, image, imageVersion }) => {
+  return { ...state, cards: state.cards.map(({ id, open, text, image, imageVersion, framing }) => {
     if (!open && !moderator) return { id, open };
-    return { id, open, text, image: image.startsWith('data:') ? `/grid/image/${id}?v=${imageVersion}` : `/grid/assets/${image}` };
+    return { id, open, text, framing, image: image.startsWith('data:') ? `/grid/image/${id}?v=${imageVersion}` : `/grid/assets/${image}` };
   }) };
 }
 

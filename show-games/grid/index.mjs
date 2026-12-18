@@ -15,7 +15,7 @@ export const grid = {
   display: 'show-games/grid/web/display.html',
   controlAssets: { 'image-editor.js': 'show-games/grid/web/image-editor.js' },
   assets: Object.fromEntries([
-    ...['game.css', 'shared.js', 'display.js'].map(name => [name, 'show-games/grid/web/' + name]),
+    ...['game.css', 'shared.js', 'display.js', 'cabinet-geometry.js'].map(name => [name, 'show-games/grid/web/' + name]),
     ...Object.entries(siteAssets).map(([name, path]) => ['assets/' + name, path]),
   ]),
 };

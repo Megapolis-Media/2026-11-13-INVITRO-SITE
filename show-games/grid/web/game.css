@@ -39,34 +39,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   --screen-inset: clamp(.48rem, 1.25vmin, 1.15rem);
   --board-gap: clamp(.32rem, .94vmin, .85rem);
   --footer-height: clamp(1.85rem, 4.2vmin, 3.3rem);
-  /* The shoulder follows row four of the board after accounting for the casing, gaps and footer. */
-  --shoulder: calc(75% + (var(--rim) - 2 * var(--screen-inset) - 4px + 3 * var(--board-gap) - 3 * var(--footer-height)) / 4);
-  --foot-inset: calc((100% + var(--board-gap) - 2 * (var(--rim) + var(--screen-inset) + 2px)) / 3);
   width: min(100%, 78svh, 54rem);
   justify-self: end;
   margin-block: 1rem;
   padding: var(--rim) var(--rim) 0;
 }
 .cabinet-screen {
-  --footer-taper: .75;
-  --shoulder: calc(75% + (3 * var(--board-gap) - 2 * (var(--screen-inset) + 1px)) / 4 - .55 * var(--rim));
-  /* The screen stops above the footer, where the diagonal is still wider. */
-  --foot-inset: calc((100% + var(--board-gap) - 2 * (var(--screen-inset) + 1px)) / 3 - var(--footer-taper) * var(--footer-height));
   padding: var(--screen-inset);
   border: 1px solid #060f19;
-  border-radius: clamp(.8rem, 2.25vmin, 2rem);
   background: #041f2d;
   box-shadow: inset 0 0 1.2rem #010c14, 0 1px 2px #eff7f8;
-}
-.cabinet, .cabinet-screen {
-  --frame-outline: polygon(
-    0 0, 100% 0,
-    100% var(--shoulder),
-    calc(100% - var(--foot-inset)) 100%,
-    var(--foot-inset) 100%,
-    0 var(--shoulder)
-  );
-  clip-path: var(--frame-outline);
 }
 .board {
   display: grid;
@@ -97,7 +79,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   background: var(--tile-face);
   box-shadow: inset 0 1px 1px #baf7ff83, inset 0 -2px 6px #002334, 0 2px 4px #010f1b;
 }
-.tile[data-open="false"]::before {
+.tile[data-open="false"]:not([data-slot="10"])::before {
   content: "";
   position: absolute;
   inset: var(--lens-inset);
@@ -106,31 +88,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   background: var(--lens-gloss);
 }
 .grid-cast .tile[data-slot="10"] {
-  /* Match the screen's diagonal at the bottom of the fourth row. */
-  --tile-taper: calc((100% + var(--board-gap)) / 3 - var(--footer-taper) * (var(--footer-height) + var(--screen-inset)));
-  --tile-outline: polygon(0 0, 100% 0, calc(100% - var(--tile-taper)) 100%, var(--tile-taper) 100%);
   grid-column: 1 / -1;
   aspect-ratio: auto;
   background: var(--tile-edge);
-  clip-path: var(--tile-outline);
 }
-.tile[data-slot="10"]::before {
-  content: "";
+.tile-face {
   position: absolute;
-  inset: 0 1px;
-  border: 0;
-  border-radius: inherit;
+  inset: 0;
+  display: grid;
+  place-items: center;
   background: var(--tile-face);
-  clip-path: var(--tile-face-outline, var(--tile-outline));
 }
 .tile-lens {
   position: absolute;
-  inset: 0 1px;
+  inset: 0;
   padding: var(--lens-inset);
   pointer-events: none;
   visibility: hidden;
   background: var(--lens-gloss);
-  clip-path: var(--tile-lens-outline, inset(100%));
 }
 .tile[data-open="false"] .tile-lens { visibility: visible; }
 .tile-lens::after {
@@ -234,7 +209,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   inset-inline: 0;
   bottom: clamp(2px, .7vmin, 8px);
   width: max-content;
-  max-width: calc(100% - 2 * (var(--tile-taper) + .65em));
+  max-width: calc(100% - 2 * (var(--tile-caption-inset, 33.33%) + .65em));
   margin-inline: auto;
   border: 1px solid #5ec8d9a8;
   border-radius: .45em;
@@ -242,7 +217,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   color: #edfbff;
 }
 .tile[data-slot="10"] .tile-index {
-  left: max(1.1em, calc(var(--tile-taper) / 3));
+  left: max(1.1em, calc(var(--tile-caption-inset, 33.33%) / 3));
 }
 .cabinet-footer {
   display: flex;
@@ -265,7 +240,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     --rim: .2rem; --screen-inset: .2rem; --board-gap: .14rem; --footer-height: 1.3rem;
     border-radius: .45rem;
   }
-  .grid-cast .cabinet-screen { --footer-taper: .55; border-radius: .35rem; }
   .grid-cast .tile { aspect-ratio: .88; border-radius: .2rem; }
   .grid-cast .tile-number { font-size: clamp(.85rem, 3.75vw, 2rem); }
   .grid-cast .tile-caption { padding: .12em; font-size: clamp(.36rem, 1.17vw, .73rem); border-top-width: 1px; }

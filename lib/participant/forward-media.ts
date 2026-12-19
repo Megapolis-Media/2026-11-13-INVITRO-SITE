@@ -1,4 +1,4 @@
-import { settings } from './server';
+import { settings } from './context';
 
 type MediaPath = '/participant' | '/remove' | '/greeting' | '/editor' | '/studio' | '/event';
 

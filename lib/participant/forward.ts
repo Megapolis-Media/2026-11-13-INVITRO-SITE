@@ -1,4 +1,4 @@
-import { settings } from './server';
+import { settings } from './context';
 
 export async function forwardParticipation(request: Request, body?: unknown): Promise<Response | undefined> {
   const { INVITRO_PARTICIPATION_URL: address, INVITRO_PARTICIPATION_TOKEN: token } = settings() as
@@ -17,7 +17,10 @@ export async function forwardParticipation(request: Request, body?: unknown): Pr
   const operator = ['/api/control/reset-registration', '/api/control/export', '/api/admin'].includes(path.pathname);
   for (const name of operator ? ['Origin', 'Authorization'] : ['Origin', 'Cookie', 'CF-Connecting-IP']) {
     const value = request.headers.get(name);
-    if (value) headers.set(name, value);
+    if (name === 'Cookie') {
+      const session = value?.split(/;\s*/).filter(pair => /^(invitro_session|invitro_game)=/.test(pair)).join('; ');
+      if (session) headers.set(name, session);
+    } else if (value) headers.set(name, value);
   }
   if (body !== undefined) headers.set('Content-Type', 'application/json');
   target.pathname = path.pathname;

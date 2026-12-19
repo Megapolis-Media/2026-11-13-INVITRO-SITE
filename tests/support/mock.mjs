@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { randomToken } from '../services/local-postgres.mjs';
 
 // No real platform access. Each account has a stable history across different browser sessions.
-export async function platform(t, key, origin) {
+export async function platform(t, key, origin, port = 0) {
   const guest = { kind: 'guest', id: 1, name: 'Гость' };
   const sessions = new Map(), history = new Map(), calls = [];
   const expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
@@ -59,7 +59,7 @@ export async function platform(t, key, origin) {
     const sent = message(row.messages.length+1,input.body);
     row.messages.push(sent);
     return reply({message:sent},201);
-  }).listen(0,'127.0.0.1');
+  }).listen(port,'127.0.0.1');
   await once(server,'listening');
   t.after(() => server.close());
   return { calls, sessions, expiresAt, url:'http://127.0.0.1:' + server.address().port + '/api/v1' };

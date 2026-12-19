@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { completeGames } from '../participation/complete.mjs';
+const docker = process.env.INVITRO_TEST_STACK === 'compose';
+
+test('one public HTTP endpoint, static site and all eight isolated services', {timeout:180000}, async t => {
+  const { startStack } = await import(docker ? './docker.mjs' : './start.mjs');
+  const { origin, studio, auto, sql, mailbox, metrics, stop, bundle } = await startStack(t);
+  const request = (path, {body, cookie, headers, method} = {}) => fetch(origin + path, {
+    method:method ?? (body === undefined ? 'GET' : 'POST'),
+    headers:{Origin:origin,...(cookie && {Cookie:cookie}),
+      ...(body !== undefined && !(body instanceof FormData) && {'Content-Type':'application/json'}),...headers},
+    body:body === undefined || body instanceof FormData ? body : JSON.stringify(body),
+    signal:AbortSignal.timeout(45000),
+  });
+  const json = async (res,status = 200) => {
+    assert.equal(res.status,status,new URL(res.url).pathname);
+    return res.json();
+  };
+  const editor = (path,body) => request(path,{body,headers:{Authorization:'Bearer '+studio}});
+  const web = bundle ?? await readFile('services/web/dist/server.mjs','utf8');
+  assert.doesNotMatch(web,/from ["'](pg|nodemailer|cloudflare:workers)|INVITRO_SUPPORT_API_KEY|SMTP_PASSWORD|lib\/games\//);
+  for (const path of ['/','/admin','/admin/guide','/studio','/overlay','/kv-editor','/kv-editor/frame']) {
+    const page = await request(path);
+    assert.equal(page.status,200,path);
+    const html = await page.text();
+    assert.match(html,/<html lang="ru" id="telecenter">/);
+    const links = [...html.matchAll(/(?:href|src)="(\/[^"]+)"/g)].map(m=>m[1]).filter(h=>h.startsWith('/assets/'));
+    assert.ok(links.some(link=>link.endsWith('.js')) && links.some(link=>link.endsWith('.css')));
+    for (const link of links) assert.equal((await request(link,{method:'HEAD'})).status,200,link);
+  }
+  const clip = await request('/media/radio-kv-loop.mp4',{headers:{Range:'bytes=0-63'}});
+  assert.equal(clip.status,206);
+  assert.equal((await clip.arrayBuffer()).byteLength,64);
+  for (const path of ['/internal/v1/draw','/server.mjs','/v1/chat','/send','/api/unknown']) {
+    assert.equal((await request(path)).status,404);
+  }
+  for (const path of ['/api/event','/api/lottery/stats','/api/metrika','/api/games']) await json(await request(path));
+  assert.equal((await request('/api/studio')).status,403);
+  assert.equal((await request('/api/admin')).status,401);
+  assert.equal((await request('/api/admin',{body:{},headers:{Origin:'https://other.invalid'}})).status,403);
+  assert.equal((await request('/api/admin',{body:{padding:'a'.repeat(70000)}})).status,413);
+  assert.equal((await request('/metrics')).status,401);
+  assert.equal((await json(await editor('/api/admin',{action:'settings',groups:13,open:true}))).config.open,1);
+  const email = 'web@example.invalid';
+  const account = '/api/participant';
+  await json(await request(account,{body:{action:'code',email,personalDataConsent:true}}));
+  const code = (await mailbox())[0].text.match(/код: (\d{6})/)[1];
+  const verified = await request(account,{body:{action:'verify',email,code}});
+  await json(verified);
+  const cookie = verified.headers.getSetCookie()[0].split(';')[0];
+  const command = body => request(account,{body,cookie});
+  const registered = await json(await command({action:'profile',first:'Тест',last:'Участник',agglomeration:'Москва',consent:true}));
+  assert.equal(registered.tickets.length,1);
+  const profile = await completeGames({sql,request,cookie,command,mailbox,json});
+  assert.equal(profile.agglomeration,'Москва');
+  const winner = profile.tickets[1];
+  assert.equal((await json(await editor('/api/control?ticket='+winner.number))).id,winner.id);
+  await json(await editor('/api/control',{action:'overlay',ticket:winner.id,visible:true}));
+  const link = new URL((await json(await editor('/api/control',{action:'overlayLink'}))).url);
+  assert.equal(link.origin,origin);
+  assert.equal((await json(await request('/api/overlay'+link.search))).number,winner.number);
+  assert.equal((await request('/api/overlay')).status,401);
+  await json(await editor('/api/admin/metrika'));
+  await json(await editor('/api/control/export'));
+  // public-read caches the snapshot for up to five seconds.
+  let current;
+  const deadline = Date.now()+6000;
+  do {
+    current = await json(await request('/api/lottery/stats'));
+    if (current.registeredTickets === 2) break;
+    await new Promise(resolve => setTimeout(resolve,200));
+  } while (Date.now() < deadline);
+  assert.equal(current.registeredTickets,2);
+  assert.equal(current.registeredParticipants,1);
+
+  const support = await json(await request('/support-api/session',{cookie}));
+  assert.equal(support.visitor.kind,'account');
+  assert.equal((await request('/support-api/tickets')).status,401);
+  const form = (data) => {
+    const body = new FormData();
+    for (const [k,v] of Object.entries(data)) body.set(k,v);
+    return body;
+  };
+  const greet = data => request('/api/messages',{cookie,body:form({
+    kind:'greeting',recipient:'Коллеги',body:'С праздником!',consent:'true',id:randomUUID(),...data,
+  })});
+  const file = new File([Buffer.from('89504e470d0a1a0a','hex')],'test.png',{type:'image/png'});
+  await json(await greet({}));
+  await json(await greet({file}));
+  const card = await json(await greet({kind:'postcard',email:'other@example.invalid',template:'snow-mail'}));
+  assert.equal(card.delivery,'sent');
+  const data = await json(await editor('/api/studio'));
+  assert.equal(data.posts.length,3);
+  assert.equal(data.files.length,1);
+  const id = data.files[0].id;
+  assert.equal((await editor('/api/studio?media='+id)).status,200);
+  assert.equal((await request(account+'?media='+id,{cookie})).status,200);
+  assert.equal((await request(account+'?media='+id)).status,401);
+  const uploaded = await json(await editor('/api/control/upload',form({file})));
+  assert.equal((await request(uploaded.url,{headers:{Range:'bytes=0-1'}})).status,206);
+  const dj = section => request('/api/autodj/v1/inbox?section='+section,{headers:{Authorization:'Bearer '+auto}});
+  for (let i=0;i<12;i++) assert.equal((await dj(i%2 ? 'orders':'greetings')).status,200);
+  assert.equal((await dj('orders')).status,429);
+  assert.equal((await request('/api/admin',{headers:{Authorization:'Bearer '+auto}})).status,401);
+  const report = await request('/metrics',{headers:{Authorization:'Bearer '+metrics}});
+  assert.equal(report.status,200);
+  const text = await report.text();
+  assert.ok(text.includes('route="/api/games"') && !text.includes(email) && !text.includes(id));
+  if (process.env.INVITRO_TEST_BROWSER === '1') {
+    const { browserCheck } = await import('./browser.mjs');
+    await browserCheck(origin,studio,t);
+  }
+  await stop(8097);
+  assert.equal((await request('/support-api/session',{cookie})).status,503);
+  assert.equal((await command({action:'heartbeat'})).status,200);
+  await stop(8093);
+  assert.equal((await request(account,{cookie})).status,503);
+  assert.equal((await editor('/api/control?ticket='+winner.number)).status,503);
+  assert.equal((await request('/')).status,200);
+  assert.equal((await request('/api/event')).status,200);
+  assert.equal((await editor('/api/studio')).status,200);
+  assert.equal((await greet({})).status,200);
+  assert.equal(sql('SELECT count(*) FROM tickets'),'2');
+});

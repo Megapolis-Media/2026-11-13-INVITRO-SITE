@@ -1,4 +1,4 @@
-import { settings } from '@/lib/participant/server';
+import { settings } from '@/lib/participant/context';
 
 type Route = '/api/messages' | '/api/studio' | '/api/autodj/v1/inbox' | '/api/participant';
 

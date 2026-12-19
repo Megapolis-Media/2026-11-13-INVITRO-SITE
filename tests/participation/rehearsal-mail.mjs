@@ -21,6 +21,12 @@ createServer(async (request, response) => {
       response.writeHead(400).end();
       return;
     }
+    if (process.env.TEST_RELAY === '1') {
+      const accepted = await fetch('http://mail:8090/send',{
+        method:'POST', headers:{Authorization:expected, 'Content-Type':'application/json'},body:Buffer.concat(chunks),
+      });
+      if (accepted.status !== 204) return response.writeHead(503).end();
+    }
     mailbox.push({ to, text, idempotencyKey, attachments: attachments.map(file => file.filename) });
     response.writeHead(204).end();
   } catch {

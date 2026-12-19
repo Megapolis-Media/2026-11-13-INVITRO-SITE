@@ -1,4 +1,4 @@
-import { settings } from '@/lib/participant/server';
+import { settings } from '@/lib/participant/context';
 
 export async function forwardEvent(request: Request, path: '/api/control' | '/api/overlay' | '/api/admin/metrika', body?: unknown) {
   const { INVITRO_EVENT_URL: address, INVITRO_EVENT_TOKEN: token } = settings() as

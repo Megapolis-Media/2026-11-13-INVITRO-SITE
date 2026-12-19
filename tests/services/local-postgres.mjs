@@ -39,6 +39,7 @@ export async function temporaryDatabase(t) {
   }
   ctl('-l', join(dir, 'test.log'), '-o', "-h 127.0.0.1 -p " + port + " -c unix_socket_directories= -c shared_buffers=16MB", 'start');
   const stops = [];
+  const byPort = new Map();
   t.after(async () => {
     for (const stop of stops.reverse()) await stop();
     ctl('-m', 'fast', 'stop');
@@ -50,7 +51,12 @@ export async function temporaryDatabase(t) {
   sql(await readFile('tests/participation/schema.sql', 'utf8'));
   return {
     sql,
-    start: (...args) => startService(stops, ...args),
+    stop: async port => {
+      const stop = byPort.get(port);
+      if (!stop) throw new Error('Missing local service');
+      await stop();
+    },
+    start: (...args) => startService(stops, byPort, ...args),
     login(role) {
       if (!/^invitro_[a-z_]+$/.test(role)) throw new Error('Invalid role');
       const secret = randomToken();
@@ -60,7 +66,7 @@ export async function temporaryDatabase(t) {
   };
 }
 
-async function startService(stops, script, port, variables, ready = '/readyz') {
+async function startService(stops, byPort, script, port, variables, ready = '/readyz') {
   const origin = 'http://' + local + ':' + port;
   const child = spawn(process.execPath, [script], {
     windowsHide: true, stdio: ['ignore', 'inherit', 'inherit'],
@@ -73,6 +79,7 @@ async function startService(stops, script, port, variables, ready = '/readyz') {
       await exited;
     }
   });
+  byPort.set(port, stops.at(-1));
   for (let attempt = 0; attempt < 80; attempt++) {
     if (child.exitCode !== null) throw new Error(script + ' stopped during startup');
     const status = await fetch(origin + ready, { signal: AbortSignal.timeout(1000) }).catch(() => null);

@@ -5,14 +5,20 @@ import {codeMail} from '@/lib/mail/templates';
 import {expiredSupportCookie} from '@/lib/support/cookie';
 import {settings,db,hash,token,fail,identity,sameOrigin,account,accountWithReward,issue,queueMail,lotteryConfig,responseError} from '@/lib/participant/server';
 import {deleteMedia, participantFileLimit, putMedia, readUploadForm} from '@/lib/participant/media';
+import {forwardParticipation} from '@/lib/participant/forward';
+import {isParticipationAction,isParticipationRead} from '@/lib/participant/service-contract';
 export const dynamic='force-dynamic';
 const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const cookie=(t:string,max=2592000)=>`invitro_session=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${max}`;
 const ok=(v:unknown,h:Record<string,string>={})=>Response.json(v,{headers:{'Cache-Control':'no-store',...h}});
 const codeResendSeconds = 60;
-export async function GET(req:Request){try{const user=await identity(req),params=new URL(req.url).searchParams,id=params.get('media');if(params.has('ticket')){const t=await db().prepare('SELECT id,kind FROM tickets WHERE id=? AND user=?').bind(Number(params.get('ticket')),user).first<{id:number,kind:string}>();if(!t)throw fail('Билет не найден.',404);const a=await account(user);return new Response(ticketSVG(t.id,a.name,t.kind==='activity',false),{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Content-Disposition':`attachment; filename=INVITRO-ticket-${t.id}.svg`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}if(!id)return ok(await accountWithReward(user));const m=await db().prepare('SELECT key,type FROM media WHERE id=? AND user=?').bind(id,user).first<{key:string,type:string}>();if(!m)throw fail('Файл не найден.',404);const o=await settings().MEDIA.get(m.key);if(!o)throw fail('Файл недоступен.',404);return new Response(o.body,{headers:{'Content-Type':m.type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}catch(e){return responseError(e)}}
-export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=settings(),now=Date.now();
+export async function GET(req:Request){try{
+ const url=new URL(req.url);
+ if(isParticipationRead(url)){const forwarded=await forwardParticipation(req);if(forwarded)return forwarded;}
+ const user=await identity(req),params=url.searchParams,id=params.get('media');if(params.has('ticket')){const t=await db().prepare('SELECT id,kind FROM tickets WHERE id=? AND user=?').bind(Number(params.get('ticket')),user).first<{id:number,kind:string}>();if(!t)throw fail('Билет не найден.',404);const a=await account(user);return new Response(ticketSVG(t.id,a.name,t.kind==='activity',false),{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Content-Disposition':`attachment; filename=INVITRO-ticket-${t.id}.svg`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}if(!id)return ok(await accountWithReward(user));const m=await db().prepare('SELECT key,type FROM media WHERE id=? AND user=?').bind(id,user).first<{key:string,type:string}>();if(!m)throw fail('Файл не найден.',404);const o=await settings().MEDIA.get(m.key);if(!o)throw fail('Файл недоступен.',404);return new Response(o.body,{headers:{'Content-Type':m.type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}catch(e){return responseError(e)}}
+export async function POST(req:Request){try{sameOrigin(req);
  if(req.headers.get('content-type')?.includes('multipart/form-data')){
+  const d=db(),now=Date.now();
   const user=await identity(req);
   const f=await readUploadForm(req, participantFileLimit, 'Максимальный размер файла — 25 МиБ.');
   const file=f.get('file'),kind=String(f.get('kind')||'attachment');
@@ -22,6 +28,8 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
   const id=crypto.randomUUID(),key=`participants/${user}/${id}`;await putMedia(key, file, type, user);try{await d.prepare('INSERT INTO media(id,user,key,name,type,kind,size,consent,created) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,user,key,file.name.slice(0,150),type,kind,file.size,1,now).run()}catch(e){await deleteMedia(key);throw e}return ok({id,name:file.name,type,kind,size:file.size});
  }
  const b=await req.json() as Record<string,any>,action=b.action;
+ if(isParticipationAction(action)){const forwarded=await forwardParticipation(req,b);if(forwarded)return forwarded;}
+ const d=db(),cfg=settings(),now=Date.now();
  if(action==='code'){
   if(b.personalDataConsent!==true)throw fail('Подтвердите согласие на обработку персональных данных.');
   const email=String(b.email||'').trim().toLowerCase();if(!emailPattern.test(email)||email.length>254)throw fail('Проверьте адрес электронной почты.');
@@ -80,7 +88,13 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
   const session=await hash(req.headers.get('cookie')?.match(/(?:^|; )invitro_session=([^;]+)/)?.[1]||'');
   await d.batch([d.prepare('UPDATE participants SET first=?,last=?,agglomeration=? WHERE id=? AND EXISTS (SELECT 1 FROM sessions WHERE user=? AND hash=? AND expires>?)').bind(first,last,agglomeration,user,user,session,now),issue(user,'registration'),issue(user,'activity'),queueMail(user)]);const a=await account(user);if(!a.tickets.length)throw fail('Регистрация закрыта или достигнут лимит участников. Билет пока не выдан.',409);await deliverUserTickets(user);return ok(a);
  }
- if(action==='heartbeat'){await d.prepare('UPDATE participants SET seconds=seconds+CASE WHEN heartbeat>? AND heartbeat<=? THEN MIN(30,CAST((?-heartbeat)/1000 AS INTEGER)) ELSE 0 END,heartbeat=? WHERE id=? AND heartbeat<=?').bind(now-65000,now-25000,now,now,user,now-25000).run();return ok(await account(user))}
+ if(action==='heartbeat'){
+  await d.prepare(`UPDATE participants SET seconds=seconds+CASE WHEN heartbeat>? AND heartbeat<=?
+    THEN CASE WHEN ?-heartbeat>=30000 THEN 30 ELSE CAST((?-heartbeat)/1000 AS INTEGER) END
+    ELSE 0 END,heartbeat=? WHERE id=? AND heartbeat<=?`)
+   .bind(now-65000,now-25000,now,now,now,user,now-25000).run();
+  return ok(await account(user));
+ }
  if(action==='challenge'){if(!['yak','pelsh'].includes(b.game))throw fail('Студия не найдена.');await d.prepare('INSERT INTO challenges(id,user,game,created) VALUES(?,?,?,?) ON CONFLICT(user,game) DO UPDATE SET created=excluded.created,attempts=0').bind(crypto.randomUUID(),user,b.game,now).run();return ok({ready:true})}
  if(action==='answer')throw fail('Откройте обновлённую игру на главной странице.',409);
  if(action==='reward'){

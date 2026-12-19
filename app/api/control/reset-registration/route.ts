@@ -1,5 +1,6 @@
 import {authorize} from '@/lib/event/server';
 import {db, fail, responseError, sameOrigin, ticketNumber} from '@/lib/participant/server';
+import {forwardParticipation} from '@/lib/participant/forward';
 
 export async function POST(req: Request) {
   try {
@@ -9,6 +10,8 @@ export async function POST(req: Request) {
     if (typeof ticket !== 'number' || !Number.isSafeInteger(ticket) || ticket < 1 || typeof participant !== 'string' || !participant) {
       throw fail('Выберите билет участника в реестре.');
     }
+    const forwarded = await forwardParticipation(req, {ticket, participant});
+    if (forwarded) return forwarded;
 
     const d = db(), now = Date.now();
     // In this batch, only a successful cancellation temporarily puts a ticket in both tables.

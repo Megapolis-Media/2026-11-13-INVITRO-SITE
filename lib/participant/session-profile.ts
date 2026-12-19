@@ -1,4 +1,4 @@
-import { db, fail, hash, identity, settings } from './server';
+import { db, fail, hash, identity, settings } from './context';
 
 export type SessionProfile = {
   id: string;
@@ -29,7 +29,7 @@ export async function sessionProfile(request: Request): Promise<SessionProfile> 
     return profile;
   }
 
-  const raw = request.headers.get('cookie')?.match(/(?:^|; )invitro_session=([^;]+)/)?.[1];
+  const raw = request.headers.get('cookie')?.match(/(?:^|;\s*)invitro_session=([^;]+)/)?.[1];
   if (!raw) throw fail('Войдите в кабинет по коду из письма.', 401);
   const unavailable = () => fail('Сервис входа временно недоступен. Попробуйте позже.', 503);
   const token = config.INVITRO_IDENTITY_SERVICE_TOKEN;

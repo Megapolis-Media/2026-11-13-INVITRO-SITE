@@ -1,10 +1,10 @@
 import { env } from 'cloudflare:workers';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { db, fail, sameOrigin } from '@/lib/participant/server';
+import { db, fail, sameOrigin } from '@/lib/participant/context';
 import { sessionProfile, type SessionProfile } from '@/lib/participant/session-profile';
 import { message, messagePage, newMessage, newTicket, recoveryCode, recoveryDetails, ticket, ticketPage } from './contract';
-import { supportCookieName, supportCookieAttributes } from './cookie';
+import { guestCookieName, supportCookieName, supportCookieAttributes } from './cookie';
 
 const tokenPattern = /^[A-Za-z0-9_-]{20,512}$/;
 const browserVisitor = z.object({
@@ -20,10 +20,11 @@ const recovery = z.object({ recoveryCode }).strict();
 const noPayload = z.object({}).strict();
 const createdTicket = z.object({ ticket, messages: z.array(message).max(100) });
 const sentMessage = z.object({ message });
-const guestCookieName = '__Host-invitro-support-guest';
 const guestCookieAge = 31_536_000;
 
-function config() {
+type Consume = (client: string, maximum: number) => Promise<boolean>;
+
+export function supportConfig(consume?: Consume) {
   const key = env.INVITRO_SUPPORT_API_KEY?.trim() ?? '';
   const unavailable = () => fail('Чат поддержки пока недоступен. Попробуйте позже.', 503);
   if (!tokenPattern.test(key)) throw unavailable();
@@ -37,13 +38,13 @@ function config() {
       if ((!local && url.protocol !== 'https:') || url.username || url.password || url.search || url.hash) throw unavailable();
     }
     if (site.pathname !== '/' || !/\/api\/v1\/?$/.test(base.pathname)) throw unavailable();
-    return { key, url: base.href.replace(/\/$/, ''), origin: site.origin };
+    return { key, consume, url: base.href.replace(/\/$/, ''), origin: site.origin };
   } catch {
     throw unavailable();
   }
 }
 
-type SupportConfig = ReturnType<typeof config>;
+type SupportConfig = ReturnType<typeof supportConfig>;
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -186,11 +187,15 @@ function requireGuestSession(): never {
 async function guestRate(settings: SupportConfig, category: string, principal: string, maximum: number) {
   const now = Date.now();
   const client = createHmac('sha256', settings.key).update(`support-rate\n${category}\n${principal}`).digest('hex');
+  if (settings.consume) {
+    if (!await settings.consume(client, maximum)) throw fail('Слишком много попыток. Попробуйте через минуту.', 429);
+    return;
+  }
   const database = db();
   const [, update] = await database.batch([
     database.prepare('DELETE FROM support_guest_rate WHERE expires<=?').bind(now),
     database.prepare(`INSERT INTO support_guest_rate(client,attempts,expires) VALUES (?,1,?)
-      ON CONFLICT(client) DO UPDATE SET attempts=attempts+1 WHERE attempts<? RETURNING attempts`).bind(client, now + 60_000, maximum),
+      ON CONFLICT(client) DO UPDATE SET attempts=support_guest_rate.attempts+1 WHERE support_guest_rate.attempts<? RETURNING attempts`).bind(client, now + 60_000, maximum),
   ]);
   if (!update.results.length) throw fail('Слишком много попыток. Попробуйте через минуту.', 429);
 }
@@ -203,6 +208,7 @@ async function guestSession(request: Request, action: string, settings: SupportC
   if (action === 'session/recovery-code') {
     await input(request, noPayload);
     if (!token) return requireGuestSession();
+    await guestRate(settings, 'code', token, 12);
     return json(await platform(settings, '/sessions/recovery-code', recoveryDetails, token, {}));
   }
 
@@ -233,7 +239,7 @@ function cursor(params: URLSearchParams, name: string, minimum: number) {
   return value;
 }
 
-export async function handleSupport(request: Request, path: string[]) {
+export async function handleSupport(request: Request, path: string[], consume?: Consume) {
   try {
     const url = new URL(request.url);
     const write = request.method === 'POST';
@@ -245,7 +251,7 @@ export async function handleSupport(request: Request, path: string[]) {
     const isMessages = path.length === 3 && path[0] === 'tickets' && /^[1-9]\d{0,14}$/.test(path[1]) && path[2] === 'messages';
     if (!isList && !isMessages && !isSession && !isGuestAction) return json({ error: 'Маршрут не найден.' }, 404);
 
-    const settings = config();
+    const settings = supportConfig(consume);
     const participant = await optionalParticipant(request);
     const userId = participant?.id ?? null;
     const cookie = readSession(request, userId);
@@ -316,7 +322,7 @@ export async function handleSupport(request: Request, path: string[]) {
 
 export function supportProof(request: Request) {
   try {
-    const settings = config();
+    const settings = supportConfig();
     const challenge = new URL(request.url).searchParams.get('challenge') ?? '';
     if (!/^[A-Za-z0-9_-]{8,128}$/.test(challenge)) throw fail('Некорректный challenge.');
     const hash = createHash('sha256').update(settings.key).digest('hex');

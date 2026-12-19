@@ -19,6 +19,7 @@ const entries = {
  'lib/mail/transport':'transport','lib/mail/templates':'templates','lib/mail/postcard':'postcard','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
  'app/api/control/reset-registration/route':'reset-registration','app/api/control/export/route':'registry','app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
+ 'lib/event/forward':'event-forward','lib/event/draw':'event-draw','lib/participant/draw':'ticket-draw',
  'lib/participant/forward':'participation-forward','lib/participant/service-contract':'participation-contract',
  'lib/participant/session-profile':'session-profile','lib/observability.mjs':'observability',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',

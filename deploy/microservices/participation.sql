@@ -16,6 +16,7 @@ GRANT SELECT, DELETE ON public.achievements TO invitro_participation;
 GRANT SELECT, INSERT ON public.cancelled_tickets TO invitro_participation;
 GRANT SELECT ON public.lottery_settings, public.overlay_state, public.event_control TO invitro_participation;
 GRANT SELECT (id, "user", name, type, kind, size, created) ON public.media TO invitro_participation;
+GRANT INSERT, UPDATE ON public.lottery_settings TO invitro_participation;
 GRANT INSERT ON public.event_audit TO invitro_participation;
 GRANT USAGE ON SEQUENCE public.game_rounds_rowid_seq TO invitro_participation;
 

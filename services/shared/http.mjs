@@ -8,8 +8,7 @@ export function config(name) {
   return file ? readFileSync(file, 'utf8').trim() : process.env[name];
 }
 
-const requestLimit = 64 * 1024;
-async function jsonBody(request) {
+async function jsonBody(request, requestLimit) {
   if (Number(request.headers['content-length']) > requestLimit) return null;
   const chunks = [];
   let bytes = 0;
@@ -26,14 +25,21 @@ async function jsonBody(request) {
   }
 }
 
-export function serve({ service, dbUrl, token, env, bind, port, routes, ready, accepts }) {
+export function serve({ service, dbUrl, token, env, bind, port, routes, ready, accepts, requestLimit = 64 * 1024, scopedTokens = new Map() }) {
   const origin = config('INVITRO_PUBLIC_ORIGIN');
   const publicOrigin = URL.parse(origin ?? '');
   if (!publicOrigin || !['https:', 'http:'].includes(publicOrigin.protocol) ||
       publicOrigin.origin !== origin || !dbUrl || !/^[a-f0-9]{64}$/.test(token ?? '')) {
     throw new Error('Public origin, database and service token are required');
   }
-  const expected = Buffer.from(token);
+  const primary = Buffer.from(token);
+  const credentials = new Map();
+  for (const [path, secret] of scopedTokens) {
+    if (!routes.has(path) || !/^[a-f0-9]{64}$/.test(secret ?? '') || secret === token) {
+      throw new Error('Invalid scoped credential');
+    }
+    credentials.set(path, Buffer.from(secret));
+  }
   const pool = createPool(dbUrl, service);
   pool.on('error', () => console.error(JSON.stringify({ service, event: 'idle_database_error' })));
   env.DB = database(pool, service);
@@ -60,6 +66,7 @@ export function serve({ service, dbUrl, token, env, bind, port, routes, ready, a
         response.writeHead(404).end();
         return;
       }
+      const expected = credentials.get(url.pathname) ?? primary;
       const received = Buffer.from(request.headers['x-invitro-service-token'] ?? '');
       if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
         response.writeHead(401, { 'X-Invitro-Service-Auth': 'rejected', Connection: 'close' }).end();
@@ -80,7 +87,7 @@ export function serve({ service, dbUrl, token, env, bind, port, routes, ready, a
           response.writeHead(403, { Connection: 'close' }).end();
           return;
         }
-        body = await jsonBody(request);
+        body = await jsonBody(request, requestLimit);
         if (!body) {
           response.writeHead(body === null ? 413 : 400, { Connection: 'close' }).end();
           return;

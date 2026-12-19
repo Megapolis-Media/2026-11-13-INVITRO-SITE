@@ -6,7 +6,11 @@
 !app/api/participant/route.ts
 !app/api/games
 !app/api/games/route.ts
+!app/api/admin
+!app/api/admin/route.ts
 !app/api/control
+!app/api/control/export
+!app/api/control/export/route.ts
 !app/api/control/reset-registration
 !app/api/control/reset-registration/route.ts
 !lib

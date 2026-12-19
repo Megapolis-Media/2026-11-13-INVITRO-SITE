@@ -14,13 +14,10 @@ export async function forwardParticipation(request: Request, body?: unknown): Pr
 
   const path = new URL(request.url);
   const headers = new Headers({ 'X-Invitro-Service-Token': token });
-  for (const name of ['Origin', 'Cookie', 'CF-Connecting-IP']) {
+  const operator = ['/api/control/reset-registration', '/api/control/export', '/api/admin'].includes(path.pathname);
+  for (const name of operator ? ['Origin', 'Authorization'] : ['Origin', 'Cookie', 'CF-Connecting-IP']) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
-  }
-  if (path.pathname === '/api/control/reset-registration') {
-    const authorization = request.headers.get('Authorization');
-    if (authorization) headers.set('Authorization', authorization);
   }
   if (body !== undefined) headers.set('Content-Type', 'application/json');
   target.pathname = path.pathname;

@@ -1,13 +1,17 @@
+import {forwardParticipation} from '@/lib/participant/forward';
 import {authorize} from '@/lib/event/server';
 import {exactTicketId} from '@/lib/event/drawn-ticket';
-import {db,responseError,ticketNumber} from '@/lib/participant/server';
+import {db,fail,responseError,ticketNumber} from '@/lib/participant/server';
 export const dynamic='force-dynamic';
 
 export async function GET(req:Request){
  try{
   authorize(req);
+  const forwarded=await forwardParticipation(req);
+  if(forwarded)return forwarded;
   const params=new URL(req.url).searchParams;
-  const after=Math.max(0,Number(params.get('after'))||0);
+  const after=Number(params.get('after')||0);
+  if(!Number.isSafeInteger(after)||after<0)throw fail('Проверьте позицию в реестре.');
   const q=(params.get('q')||'').trim().slice(0,100);
   const pattern='%'+q+'%';
   const suffix=/^\d{3}$/.test(q)?Number(q):null;

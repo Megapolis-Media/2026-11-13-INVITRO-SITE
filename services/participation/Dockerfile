@@ -8,6 +8,8 @@ COPY services/shared ./services/shared/
 COPY tsconfig.json ./
 COPY app/api/participant/route.ts ./app/api/participant/
 COPY app/api/games/route.ts ./app/api/games/
+COPY app/api/admin/route.ts ./app/api/admin/
+COPY app/api/control/export/route.ts ./app/api/control/export/
 COPY app/api/control/reset-registration/route.ts ./app/api/control/reset-registration/
 COPY lib ./lib/
 COPY scripts/site-fonts.mjs ./scripts/

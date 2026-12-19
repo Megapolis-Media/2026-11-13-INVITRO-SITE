@@ -15,6 +15,7 @@ globalThis.__testEnv=bindings;
 const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 // The real application modules run together; only platform bindings and bundled assets are local fixtures.
 const entries = {
+ 'lib/participant/forward-media':'media-forward',
  'lib/participant/media':'participant-media','lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
  'lib/mail/transport':'transport','lib/mail/templates':'templates','lib/mail/postcard':'postcard','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
  'app/api/control/reset-registration/route':'reset-registration','app/api/control/export/route':'registry','app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',

@@ -47,7 +47,7 @@ async function attach(id: string, user: string, file: File, type: string, now: n
   }
 }
 
-export async function submitBroadcast(request: Request, form: FormData) {
+export async function validateBroadcast(request: Request, form: FormData) {
   const get = (key: string) => String(form.get(key) || '').trim();
   const id = get('id'), intent = get('kind'), recipient = get('recipient'), email = get('email').toLowerCase();
   const body = get('body'), template = get('template'), track = get('track');
@@ -92,6 +92,12 @@ export async function submitBroadcast(request: Request, form: FormData) {
   }
 
   const ip = await hash(request.headers.get('cf-connecting-ip') || 'unknown');
+  return { id, user, kind, name, position, agglomeration, recipient, email, body, template, track, ip, attachment, type };
+}
+
+export async function submitBroadcast(request: Request, form: FormData) {
+  const { id, user, kind, name, position, agglomeration, recipient, email, body, template, track, ip, attachment, type } =
+    await validateBroadcast(request, form);
   const now = Date.now(), card = kind === 'postcard';
   // Save text atomically. Only uploads need an intermediate state while writing the object.
   const reserved = await db().prepare(`INSERT INTO broadcast_posts

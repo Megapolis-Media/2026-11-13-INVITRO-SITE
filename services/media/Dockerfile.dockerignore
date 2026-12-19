@@ -1,0 +1,16 @@
+**
+!tsconfig.json
+!lib
+!lib/**
+!scripts
+!scripts/site-fonts.mjs
+!services
+!services/shared
+!services/shared/*.mjs
+!services/media
+!services/media/*.mjs
+!services/media/package.json
+!services/media/package-lock.json
+**/.env*
+**/*.key
+**/*.pem

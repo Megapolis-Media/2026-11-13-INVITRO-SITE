@@ -1,5 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { createServer } from 'node:http';
 import { createPool, database } from './postgres.mjs';
 
@@ -25,7 +27,7 @@ async function jsonBody(request, requestLimit) {
   }
 }
 
-export function serve({ service, dbUrl, token, env, bind, port, routes, ready, accepts, requestLimit = 64 * 1024, scopedTokens = new Map() }) {
+export function serve({ service, dbUrl, token, env, bind, port, routes, ready, accepts, requestLimit = 64 * 1024, scopedTokens = new Map(), uploads = new Set() }) {
   const origin = config('INVITRO_PUBLIC_ORIGIN');
   const publicOrigin = URL.parse(origin ?? '');
   if (!publicOrigin || !['https:', 'http:'].includes(publicOrigin.protocol) ||
@@ -44,7 +46,8 @@ export function serve({ service, dbUrl, token, env, bind, port, routes, ready, a
   pool.on('error', () => console.error(JSON.stringify({ service, event: 'idle_database_error' })));
   env.DB = database(pool, service);
 
-  const server = createServer({ headersTimeout: 5000, requestTimeout: 10000 }, async (request, response) => {
+  let activeUploads = 0;
+  const server = createServer({ headersTimeout: 5000, requestTimeout: uploads.size ? 60000 : 10000 }, async (request, response) => {
     const { method } = request;
     const url = new URL(publicOrigin);
     response.setHeader('Cache-Control', 'no-store');
@@ -57,7 +60,8 @@ export function serve({ service, dbUrl, token, env, bind, port, routes, ready, a
     url.search = question < 0 ? '' : request.url.slice(question);
     try {
       if (method === 'GET' && url.pathname === '/readyz') {
-        await pool.query(ready);
+        if (typeof ready === 'function') await ready(pool);
+        else await pool.query(ready);
         response.writeHead(204).end();
         return;
       }
@@ -77,9 +81,10 @@ export function serve({ service, dbUrl, token, env, bind, port, routes, ready, a
         response.writeHead(405, { Allow: Object.keys(route).join(', ') }).end();
         return;
       }
+      const multipart = method === 'POST' && uploads.has(url.pathname);
       let body;
       if (method === 'POST') {
-        if (request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
+        if (request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== (multipart ? 'multipart/form-data' : 'application/json')) {
           response.writeHead(415, { Connection: 'close' }).end();
           return;
         }
@@ -87,8 +92,12 @@ export function serve({ service, dbUrl, token, env, bind, port, routes, ready, a
           response.writeHead(403, { Connection: 'close' }).end();
           return;
         }
-        body = await jsonBody(request, requestLimit);
-        if (!body) {
+        if (multipart && activeUploads >= 2) {
+          response.writeHead(503, { Connection: 'close', 'Retry-After': '5' }).end();
+          return;
+        }
+        if (!multipart) body = await jsonBody(request, requestLimit);
+        if (!multipart && !body) {
           response.writeHead(body === null ? 413 : 400, { Connection: 'close' }).end();
           return;
         }
@@ -98,14 +107,28 @@ export function serve({ service, dbUrl, token, env, bind, port, routes, ready, a
         return;
       }
       const headers = new Headers();
-      for (const name of ['origin', 'cookie', 'cf-connecting-ip', 'authorization', 'content-type']) {
+      for (const name of ['origin', 'cookie', 'cf-connecting-ip', 'authorization', 'content-type', 'range']) {
         if (request.headers[name]) headers.set(name, request.headers[name]);
       }
-      const result = await handler(new Request(url, { method, headers, body: body && JSON.stringify(body) }));
+      let result;
+      if (multipart) {
+        activeUploads++;
+        try {
+          if (request.headers['content-length']) headers.set('Content-Length', request.headers['content-length']);
+          result = await handler(new Request(url, { method, headers, body: Readable.toWeb(request), duplex: 'half' }), pool);
+          if (!request.complete) response.setHeader('Connection', 'close');
+        } finally {
+          activeUploads--;
+        }
+      } else {
+        result = await handler(new Request(url, { method, headers, body: body && JSON.stringify(body) }), pool);
+      }
       for (const [name, value] of result.headers) if (name !== 'set-cookie') response.setHeader(name, value);
       const cookies = result.headers.getSetCookie();
       if (cookies.length) response.setHeader('Set-Cookie', cookies);
-      response.writeHead(result.status).end(Buffer.from(await result.arrayBuffer()));
+      response.writeHead(result.status);
+      if (result.body) await pipeline(Readable.fromWeb(result.body), response);
+      else response.end();
     } catch {
       console.error(JSON.stringify({ service, event: 'request_failed' }));
       if (!response.headersSent) response.writeHead(503, { Connection: 'close' }).end();

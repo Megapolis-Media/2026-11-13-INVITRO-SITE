@@ -1,3 +1,4 @@
+import {forwardMedia} from '@/lib/participant/forward-media';
 import {AGGLOMERATIONS} from '@/lib/participant/agglomerations';
 import {ticketSVG,deliverTicket,deliverUserTickets} from '@/lib/participant/ticket-mail';
 import {mailConfigured,mailCodeSecret,sendMail} from '@/lib/mail/transport';
@@ -16,10 +17,17 @@ const ok=(v:unknown,h:Record<string,string>={})=>Response.json(v,{headers:{'Cach
 const codeResendSeconds = 60;
 export async function GET(req:Request){try{
  const url=new URL(req.url);
- if(isParticipationRead(url)){const forwarded=await forwardParticipation(req);if(forwarded)return forwarded;}
+ if(!isParticipationRead(url)){
+  const media=await forwardMedia(req,'/participant',url.searchParams.get('media')!);
+  if(media)return media;
+ }else{
+  const forwarded=await forwardParticipation(req);if(forwarded)return forwarded;
+ }
  const user=await identity(req),params=url.searchParams,id=params.get('media');if(params.has('ticket')){const t=await db().prepare('SELECT id,kind FROM tickets WHERE id=? AND user=?').bind(Number(params.get('ticket')),user).first<{id:number,kind:string}>();if(!t)throw fail('Билет не найден.',404);const a=await account(user);return new Response(ticketSVG(t.id,a.name,t.kind==='activity',false),{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Content-Disposition':`attachment; filename=INVITRO-ticket-${t.id}.svg`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}if(!id)return ok(await accountWithReward(user));const m=await db().prepare('SELECT key,type FROM media WHERE id=? AND user=?').bind(id,user).first<{key:string,type:string}>();if(!m)throw fail('Файл не найден.',404);const o=await settings().MEDIA.get(m.key);if(!o)throw fail('Файл недоступен.',404);return new Response(o.body,{headers:{'Content-Type':m.type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}catch(e){return responseError(e)}}
 export async function POST(req:Request){try{sameOrigin(req);
  if(req.headers.get('content-type')?.includes('multipart/form-data')){
+  const media=await forwardMedia(req,'/participant');
+  if(media)return media;
   const d=db(),now=Date.now();
   const user=await identity(req);
   const f=await readUploadForm(req, participantFileLimit, 'Максимальный размер файла — 25 МиБ.');
@@ -30,6 +38,14 @@ export async function POST(req:Request){try{sameOrigin(req);
   const id=crypto.randomUUID(),key=`participants/${user}/${id}`;await putMedia(key, file, type, user);try{await d.prepare('INSERT INTO media(id,user,key,name,type,kind,size,consent,created) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,user,key,file.name.slice(0,150),type,kind,file.size,1,now).run()}catch(e){await deleteMedia(key);throw e}return ok({id,name:file.name,type,kind,size:file.size});
  }
  const b=await req.json() as Record<string,any>,action=b.action;
+ if(action==='deleteMedia'){
+  const media=await forwardMedia(req,'/remove',String(b.id));
+  if(media){
+   if(media.status!==204)return media;
+   const profile=await forwardParticipation(req,{action:'mediaAccount'});
+   return profile??ok(await account(await identity(req)));
+  }
+ }
  if(action==='contact'||action==='message'){
   const forwarded=await forwardBroadcast(req,'/api/participant',b);
   return forwarded??await saveLegacyMessage(req,b);
@@ -85,6 +101,7 @@ export async function POST(req:Request){try{sameOrigin(req);
  }
  const user=await identity(req);
 
+ if(action==='mediaAccount')return ok(await account(user));
  if(action==='logout'){const raw=req.headers.get('cookie')?.match(/(?:^|; )invitro_session=([^;]+)/)?.[1]||'';await d.prepare('DELETE FROM sessions WHERE hash=?').bind(await hash(raw)).run();const response=ok({ok:true},{'Set-Cookie':cookie('',0)});response.headers.append('Set-Cookie',expiredSupportCookie);return response}
  if(action==='profile'){
   const first=String(b.first||'').trim(),last=String(b.last||'').trim(),agglomeration=String(b.agglomeration||'');if(first.length<2||last.length<2||[first,last].some(s=>s.length>100)||!AGGLOMERATIONS.includes(agglomeration as any)||!b.consent)throw fail('Укажите агломерацию, фамилию, имя и согласие на участие.');

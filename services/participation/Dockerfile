@@ -4,6 +4,7 @@ WORKDIR /app
 COPY services/participation/package*.json ./services/participation/
 RUN cd services/participation && npm ci --include=dev --ignore-scripts --no-audit --no-fund
 COPY services/participation ./services/participation/
+COPY services/shared ./services/shared/
 COPY tsconfig.json ./
 COPY app/api/participant/route.ts ./app/api/participant/
 COPY app/api/games/route.ts ./app/api/games/

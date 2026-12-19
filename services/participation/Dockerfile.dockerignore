@@ -14,6 +14,8 @@
 !scripts
 !scripts/site-fonts.mjs
 !services
+!services/shared
+!services/shared/*.mjs
 !services/participation
 !services/participation/*.mjs
 !services/participation/package.json

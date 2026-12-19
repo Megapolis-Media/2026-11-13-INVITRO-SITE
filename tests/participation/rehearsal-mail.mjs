@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 
-const expected = 'Bearer ' + readFileSync('/run/secrets/invitro_mail_token', 'utf8').trim();
+const native = process.env.INVITRO_NATIVE_TEST === '1';
+const expected = 'Bearer ' + (native ? process.env.TEST_MAIL_TOKEN : readFileSync('/run/secrets/invitro_mail_token', 'utf8').trim());
 const mailbox = [];
 createServer(async (request, response) => {
   if (request.method === 'GET' && request.url === '/messages') {
@@ -25,4 +26,4 @@ createServer(async (request, response) => {
   } catch {
     response.writeHead(400).end();
   }
-}).listen(8090, '0.0.0.0');
+}).listen(native ? Number(process.env.TEST_MAIL_PORT) : 8090, native ? '127.0.0.1' : '0.0.0.0');

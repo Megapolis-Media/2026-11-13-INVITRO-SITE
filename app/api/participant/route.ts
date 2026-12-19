@@ -5,6 +5,8 @@ import {codeMail} from '@/lib/mail/templates';
 import {expiredSupportCookie} from '@/lib/support/cookie';
 import {settings,db,hash,token,fail,identity,sameOrigin,account,accountWithReward,issue,queueMail,lotteryConfig,responseError} from '@/lib/participant/server';
 import {deleteMedia, participantFileLimit, putMedia, readUploadForm} from '@/lib/participant/media';
+import {forwardBroadcast} from '@/lib/broadcast/forward';
+import {saveLegacyMessage} from '@/lib/broadcast/legacy';
 import {forwardParticipation} from '@/lib/participant/forward';
 import {isParticipationAction,isParticipationRead} from '@/lib/participant/service-contract';
 export const dynamic='force-dynamic';
@@ -28,6 +30,10 @@ export async function POST(req:Request){try{sameOrigin(req);
   const id=crypto.randomUUID(),key=`participants/${user}/${id}`;await putMedia(key, file, type, user);try{await d.prepare('INSERT INTO media(id,user,key,name,type,kind,size,consent,created) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,user,key,file.name.slice(0,150),type,kind,file.size,1,now).run()}catch(e){await deleteMedia(key);throw e}return ok({id,name:file.name,type,kind,size:file.size});
  }
  const b=await req.json() as Record<string,any>,action=b.action;
+ if(action==='contact'||action==='message'){
+  const forwarded=await forwardBroadcast(req,'/api/participant',b);
+  return forwarded??await saveLegacyMessage(req,b);
+ }
  if(isParticipationAction(action)){const forwarded=await forwardParticipation(req,b);if(forwarded)return forwarded;}
  const d=db(),cfg=settings(),now=Date.now();
  if(action==='code'){
@@ -78,9 +84,7 @@ export async function POST(req:Request){try{sameOrigin(req);
   return ok(await accountWithReward(session.user),{'Set-Cookie':cookie(t)});
  }
  const user=await identity(req);
- if(action==='contact'){
-  const email=String(b.email||'').trim().toLowerCase(),body=String(b.body||'').trim(),recipient=String(b.recipient||'Техническая поддержка').slice(0,150);if(!emailPattern.test(email)||body.length<5||body.length>2000)throw fail('Укажите почту для ответа и вопрос от 5 до 2000 символов.');const saved=await d.prepare("INSERT INTO messages(id,user,kind,recipient,body,created) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM messages WHERE user=? AND kind='support' AND created>?)<5 RETURNING id").bind(crypto.randomUUID(),user,'support',recipient+' / '+email,body,now,user,now-3600000).first();if(!saved)throw fail('Слишком много обращений. Попробуйте позже.',429);return ok({saved:true});
- }
+
  if(action==='logout'){const raw=req.headers.get('cookie')?.match(/(?:^|; )invitro_session=([^;]+)/)?.[1]||'';await d.prepare('DELETE FROM sessions WHERE hash=?').bind(await hash(raw)).run();const response=ok({ok:true},{'Set-Cookie':cookie('',0)});response.headers.append('Set-Cookie',expiredSupportCookie);return response}
  if(action==='profile'){
   const first=String(b.first||'').trim(),last=String(b.last||'').trim(),agglomeration=String(b.agglomeration||'');if(first.length<2||last.length<2||[first,last].some(s=>s.length>100)||!AGGLOMERATIONS.includes(agglomeration as any)||!b.consent)throw fail('Укажите агломерацию, фамилию, имя и согласие на участие.');
@@ -102,10 +106,6 @@ export async function POST(req:Request){try{sameOrigin(req);
  }
  if(action==='emailTicket'){const id=Number(b.id);if(!await d.prepare('SELECT id,kind FROM tickets WHERE id=? AND user=?').bind(id,user).first())throw fail('Билет не найден.',404);await queueMail(user).run();const row=await d.prepare("UPDATE ticket_mail SET state='pending',generation=generation+1 WHERE ticket=? AND attempted<? AND state<>'sending' RETURNING ticket").bind(id,now-60000).first();if(!row)throw fail('Повторная отправка доступна через минуту.',429);return ok({delivery:await deliverTicket(id)})}
  if(action==='deleteMedia'){const m=await d.prepare('SELECT key FROM media WHERE id=? AND user=?').bind(String(b.id),user).first<{key:string}>();if(m){await deleteMedia(m.key);await d.prepare('DELETE FROM media WHERE id=? AND user=?').bind(String(b.id),user).run()}return ok(await account(user))}
- if(action==='message'){
-  const body=String(b.body||'').trim(),recipient=String(b.recipient||'').trim(),kind=String(b.kind||'greeting');if(!['greeting','support','organizers'].includes(kind)||body.length>2000||recipient.length>150||(!body&&!b.mediaId))throw fail('Добавьте текст или запись.');
-  if(b.mediaId&&!await d.prepare('SELECT id FROM media WHERE id=? AND user=?').bind(String(b.mediaId),user).first())throw fail('Вложение недоступно.');const n=await d.prepare('SELECT COUNT(*) AS n FROM messages WHERE user=? AND created>?').bind(user,now-3600000).first<{n:number}>();if((n?.n||0)>=10)throw fail('Можно отправить до 10 сообщений в час.',429);
-  await d.prepare('INSERT INTO messages(id,user,kind,recipient,body,media_id,created) VALUES(?,?,?,?,?,?,?)').bind(crypto.randomUUID(),user,kind,recipient,body,b.mediaId||null,now).run();return ok({saved:true});
- }
+
  throw fail('Неизвестное действие.');
  }catch(e){return responseError(e)}}

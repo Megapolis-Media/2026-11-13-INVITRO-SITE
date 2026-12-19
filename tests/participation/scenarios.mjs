@@ -5,16 +5,16 @@ import test from 'node:test';
 import { WORDS } from '../../lib/games/words.ts';
 import { MELODIES } from '../../lib/games/melodies.ts';
 
-const service = 'http://127.0.0.1:18484';
-const mail = 'http://127.0.0.1:18485';
+let service = 'http://127.0.0.1:18484';
+let mail = 'http://127.0.0.1:18485';
 const origin = 'https://invitro.test';
-const token = await readFile('work/microservices-rehearsal/participation.token', 'utf8');
+let token;
 const email = 'participation@example.invalid';
 const participantPath = '/api/participant';
 const gamePath = '/api/games';
 const adminPath = '/api/control/reset-registration';
 
-const sql = input => execFileSync('docker', [
+let sql = input => execFileSync('docker', [
   'compose', '-f', 'deploy/microservices/compose.participation-rehearsal.yaml', 'exec', '-T', 'postgres',
   'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-U', 'rehearsal_owner', '-d', 'invitro_participation_test',
 ], { input, encoding: 'utf8', timeout: 10_000 }).trim();
@@ -43,7 +43,13 @@ async function json(response, expected = 200) {
 const mailbox = () => fetch(mail + '/messages').then(response => response.json());
 const activeTickets = () => sql("SELECT count(*) FROM tickets WHERE kind='activity';");
 
-test('isolated PostgreSQL preserves registration, both game rewards and reset over HTTP', async () => {
+test('isolated PostgreSQL preserves registration, both game rewards and reset over HTTP', async t => {
+  if (process.env.INVITRO_NATIVE_TEST === '1') {
+    const { nativeParticipation } = await import('./native.mjs');
+    ({ sql, service, mail, token } = await nativeParticipation(t));
+  } else {
+    token = await readFile('work/microservices-rehearsal/participation.token', 'utf8');
+  }
   assert.equal((await request('/readyz')).status, 204);
   assert.equal((await request(participantPath, {headers: {'X-Invitro-Service-Token': 'wrong'}})).status, 401);
   assert.equal((await request(participantPath, {body:{action:'code'}, headers:{Origin:'https://other.invalid'}})).status, 403);

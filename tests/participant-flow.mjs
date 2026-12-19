@@ -22,6 +22,7 @@ const entries = {
  'lib/participant/forward':'participation-forward','lib/participant/service-contract':'participation-contract',
  'lib/participant/session-profile':'session-profile','lib/observability.mjs':'observability',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
+ 'lib/broadcast/forward':'broadcast-forward','lib/broadcast/submit':'broadcast-submit','lib/broadcast/legacy':'broadcast-legacy',
  'lib/broadcast/inbox':'inbox','app/api/studio/inbox':'studio-inbox',
  'lib/broadcast/server':'broadcast-server','app/api/messages/route':'messages','app/api/studio/route':'studio',
  'lib/ticket-standalone':'ticket','lib/ticket-art':'art'

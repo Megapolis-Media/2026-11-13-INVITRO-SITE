@@ -1,7 +1,7 @@
 import pg from 'pg';
 
 // Keep the statement API shared with the web fallback. This list covers the D1 constructs
-// used by the participation handlers and the deployed PostgreSQL compatibility schema.
+// used by the application handlers and the deployed PostgreSQL compatibility schema.
 const tokens = /--[^\r\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|\?\d*|[A-Za-z_][\w$]*|\d+|\s+|./g;
 
 function postgresSql(source) {
@@ -29,9 +29,9 @@ function postgresSql(source) {
       "ORDER BY last_issued NULLS FIRST, CASE WHEN $1='pelsh' THEN track_order::double precision ELSE random() END");
 }
 
-export function createParticipationPool(connectionString) {
+export function createPool(connectionString, service) {
   return new pg.Pool({
-    connectionString, application_name: 'invitro-participation', max: 8,
+    connectionString, application_name: `invitro-${service}`, max: 8,
     connectionTimeoutMillis: 2500, statement_timeout: 8000, idle_in_transaction_session_timeout: 10000,
     types: { getTypeParser(oid, format) {
       if (format !== 'binary' && (oid === 20 || oid === 1700)) {
@@ -46,15 +46,15 @@ export function createParticipationPool(connectionString) {
   });
 }
 
-export function participationDatabase(pool) {
-  function prepare(sql, values = []) {
-    const query = { text: postgresSql(sql), values, queryMode: 'extended' };
+export function database(pool, service) {
+  function statement(text, values) {
+    const query = { text, values, queryMode: 'extended' };
     const run = () => /^\s*SELECT\s/i.test(query.text)
       ? pool.query(query).then(result)
       : execute([query]).then(results => results[0]);
     return {
       query,
-      bind: (...parameters) => prepare(sql, parameters),
+      bind: (...parameters) => statement(text, parameters),
       run,
       all: run,
       async first(column) {
@@ -78,7 +78,7 @@ export function participationDatabase(pool) {
       return results;
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
-      console.error(JSON.stringify({ service: 'participation', event: 'transaction_failed',
+      console.error(JSON.stringify({ service, event: 'transaction_failed',
         sqlstate: /^[0-9A-Z]{5}$/.test(error?.code ?? '') ? error.code : undefined }));
       throw error;
     } finally {
@@ -86,5 +86,5 @@ export function participationDatabase(pool) {
     }
   }
 
-  return { prepare, batch: statements => execute(statements.map(statement => statement.query)) };
+  return { prepare: sql => statement(postgresSql(sql), []), batch: statements => execute(statements.map(statement => statement.query)) };
 }

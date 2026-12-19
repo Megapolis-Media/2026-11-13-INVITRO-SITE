@@ -1,0 +1,83 @@
+name: invitro-services-rehearsal
+
+services:
+  postgres:
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_DB: invitro_rehearsal
+      POSTGRES_USER: rehearsal_owner
+      POSTGRES_PASSWORD: rehearsal-owner-only
+    volumes:
+      - ../../tests/services/postgres-fixture.sql:/docker-entrypoint-initdb.d/10-fixture.sql:ro
+      - ./public-read.sql:/docker-entrypoint-initdb.d/20-public-read.sql:ro
+      - ./identity.sql:/docker-entrypoint-initdb.d/21-identity.sql:ro
+      - ../../tests/services/postgres-grants.sql:/docker-entrypoint-initdb.d/30-grants.sql:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "rehearsal_owner", "-d", "invitro_rehearsal"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    networks:
+      - store
+
+  public-read:
+    build:
+      context: ../..
+      dockerfile: services/public-read/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      INVITRO_PUBLIC_READ_DB_URL: postgres://rehearsal_reader:rehearsal-reader-only@postgres/invitro_rehearsal
+    ports:
+      - "127.0.0.1:18481:8091"
+    networks:
+      - store
+      - test
+
+  mail:
+    build:
+      context: ../..
+      dockerfile: services/mail/Dockerfile
+    environment:
+      INVITRO_MAIL_MODE: sink
+    ports:
+      - "127.0.0.1:18482:8090"
+    secrets:
+      - invitro_mail_token
+      - invitro_metrics_token
+    networks:
+      - test
+
+  identity:
+    build:
+      context: ../..
+      dockerfile: services/identity/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      INVITRO_IDENTITY_DB_URL: postgres://rehearsal_identity:rehearsal-identity-only@postgres/invitro_rehearsal
+      INVITRO_IDENTITY_TOKEN_FILE: /run/secrets/invitro_identity_token
+    ports:
+      - "127.0.0.1:18483:8092"
+    secrets:
+      - invitro_identity_token
+    networks:
+      - store
+      - test
+
+networks:
+  store:
+    internal: true
+  test:
+
+secrets:
+  invitro_mail_token:
+    file: ../../work/microservices-rehearsal/mail.token
+  invitro_metrics_token:
+    file: ../../work/microservices-rehearsal/metrics.token
+  invitro_identity_token:
+    file: ../../work/microservices-rehearsal/identity.token

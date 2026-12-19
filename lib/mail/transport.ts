@@ -6,6 +6,8 @@ export type MailSettings = {
   SMTP_PASSWORD?: string;
   RESEND_API_KEY?: string;
   MAIL_OTP_SECRET?: string;
+  MAIL_SERVICE_URL?: string;
+  MAIL_SERVICE_TOKEN?: string;
 };
 
 type Message = {
@@ -28,13 +30,33 @@ function transport(config: MailSettings) {
   return config.RESEND_API_KEY ? { provider: 'resend' as const, from, key: config.RESEND_API_KEY } : null;
 }
 
-export const mailConfigured = (config: MailSettings) => transport(config) !== null;
+function serviceUrl(config: MailSettings) {
+  const raw = config.MAIL_SERVICE_URL;
+  if (!raw || !config.MAIL_SERVICE_TOKEN || !/^[a-f0-9]{64}$/.test(config.MAIL_SERVICE_TOKEN)) return null;
+  const url = URL.parse(raw);
+  if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+  return new URL('/send', url);
+}
+
+export const mailConfigured = (config: MailSettings) => config.MAIL_SERVICE_URL
+  ? serviceUrl(config) !== null : transport(config) !== null;
 export const mailCodeSecret = (config: MailSettings) => config.MAIL_OTP_SECRET || config.RESEND_API_KEY;
 export const registrationMailConfigured = (config: MailSettings) => Boolean(
   mailConfigured(config) && mailCodeSecret(config),
 );
 
 export async function sendMail(config: MailSettings, { idempotencyKey, attachments, ...message }: Message) {
+  if (config.MAIL_SERVICE_URL) {
+    const url = serviceUrl(config);
+    if (!url) throw new Error('Mail service configuration is unavailable');
+    const response = await fetch(url, {
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(20_000),
+      headers: { Authorization: `Bearer ${config.MAIL_SERVICE_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...message, idempotencyKey, attachments }),
+    });
+    if (response.status !== 204) throw new Error('Mail service did not accept the message');
+    return;
+  }
   const selected = transport(config);
   if (!selected) throw new Error('Mail is not configured');
   if (selected.provider === 'smtp') {

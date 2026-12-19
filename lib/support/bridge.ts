@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { db, fail, identity, sameOrigin } from '@/lib/participant/server';
+import { db, fail, sameOrigin } from '@/lib/participant/server';
+import { sessionProfile, type SessionProfile } from '@/lib/participant/session-profile';
 import { message, messagePage, newMessage, newTicket, recoveryCode, recoveryDetails, ticket, ticketPage } from './contract';
 import { supportCookieName, supportCookieAttributes } from './cookie';
 
@@ -159,20 +160,17 @@ function setSession(response: Response, settings: SupportConfig, userId: string 
   return response;
 }
 
-async function participantId(request: Request) {
-  try { return await identity(request); }
+async function optionalParticipant(request: Request) {
+  try { return await sessionProfile(request); }
   catch (error) {
     if (error instanceof Error && 'status' in error && error.status === 401) return null;
     throw error;
   }
 }
 
-async function accountSession(settings: SupportConfig, userId: string, token?: string) {
-  const participant = await db().prepare('SELECT first,last,email FROM participants WHERE id=?').bind(userId)
-    .first<{ first: string; last: string; email: string }>();
-  if (!participant) throw fail('Войдите в кабинет, чтобы открыть чат поддержки.', 401);
+async function accountSession(settings: SupportConfig, participant: SessionProfile, token?: string) {
   const name = [participant.first, participant.last].filter(Boolean).join(' ').trim().slice(0, 120) || 'Участник ИНВИТРО';
-  const profile = { kind: 'account', name, email: participant.email, externalUserId: userId };
+  const profile = { kind: 'account', name, email: participant.email, externalUserId: participant.id };
   try {
     return await platform(settings, '/sessions', accountSessionResponse, token, profile);
   } catch (error) {
@@ -248,14 +246,15 @@ export async function handleSupport(request: Request, path: string[]) {
     if (!isList && !isMessages && !isSession && !isGuestAction) return json({ error: 'Маршрут не найден.' }, 404);
 
     const settings = config();
-    const userId = await participantId(request);
+    const participant = await optionalParticipant(request);
+    const userId = participant?.id ?? null;
     const cookie = readSession(request, userId);
     const stored = cookie && timingSafeEqual(Buffer.from(cookie.signature, 'hex'),
       Buffer.from(sessionSignature(settings, userId, cookie.token), 'hex')) ? cookie.token : undefined;
     if (isGuestAction && userId !== null) throw fail('История гостя открывается в сеансе без аккаунта.', 409);
-    if (isSession && userId !== null) {
+    if (isSession && participant) {
       if (write) await input(request, guestContact.partial());
-      const session = await accountSession(settings, userId, stored);
+      const session = await accountSession(settings, participant, stored);
       const response = json({ visitor: session.visitor });
       return stored === session.visitorToken ? response : setSession(response, settings, userId, session.visitorToken);
     }
@@ -288,7 +287,7 @@ export async function handleSupport(request: Request, path: string[]) {
       if (value !== undefined) search.set(name, value);
       resource += '?' + search;
     }
-    if (userId !== null && !token) token = (await accountSession(settings, userId)).visitorToken;
+    if (participant && !token) token = (await accountSession(settings, participant)).visitorToken;
     token ??= requireGuestSession();
     if (write && userId === null) await guestRate(settings, 'write', token, 20);
     const load = (session: string) => {
@@ -302,8 +301,8 @@ export async function handleSupport(request: Request, path: string[]) {
     let result;
     try { result = await load(token); }
     catch (error) {
-      if (!(error instanceof InvalidSupportSession) || !stored || userId === null) throw error;
-      token = (await accountSession(settings, userId)).visitorToken;
+      if (!(error instanceof InvalidSupportSession) || !stored || !participant) throw error;
+      token = (await accountSession(settings, participant)).visitorToken;
       result = await load(token);
     }
 

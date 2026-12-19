@@ -1,4 +1,5 @@
-import {db,hash,identity,sameOrigin,fail,responseError,account} from '@/lib/participant/server';
+import {db,hash,sameOrigin,fail,responseError} from '@/lib/participant/server';
+import {sessionProfile,type SessionProfile} from '@/lib/participant/session-profile';
 import {postcards} from '@/lib/broadcast/catalog';
 import {deliverPostcard} from '@/lib/broadcast/server';
 import {deleteMedia, participantFileLimit, putMedia, readUploadForm} from '@/lib/participant/media';
@@ -16,10 +17,11 @@ export async function POST(req:Request){
    &&body.length<=600&&!f.has('file')&&!email&&!template&&!f.has('agglomeration');
   const kind=intent==='order'?'greeting':intent;
   if(!/^[a-f0-9-]{36}$/.test(id)||!['greeting','postcard'].includes(kind))throw fail('Обновите форму и попробуйте ещё раз.');
-  let user:string|null=null;
-  try{user=await identity(req)}catch(e){if(!order||(e as {status?:number}).status!==401)throw e}
+  let owner:SessionProfile|null=null;
+  try{owner=await sessionProfile(req)}catch(e){if(!order||(e as {status?:number}).status!==401)throw e}
+  const user=owner?.id??null;
   if(!order&&(intent==='order'||track))throw fail('Закажите песню через «Стол заказов».');
-  const owner=user?await account(user):null,name=owner?.name||get('name'),position=owner?(kind==='postcard'?owner.agglomeration:owner.position):get('position');
+  const name=(owner&&[owner.first,owner.last].filter(Boolean).join(' '))||get('name'),position=owner?(kind==='postcard'?owner.agglomeration:owner.position):get('position');
   const agglomeration=kind==='greeting'?get('agglomeration'):'';
   if(name.length<2||name.length>120||position.length>120||recipient.length<2||recipient.length>150||body.length>2000||track.length>200)throw fail('Проверьте имя, получателя и длину сообщения.');
   if(kind==='greeting'&&f.has('agglomeration')&&(agglomeration.length<2||agglomeration.length>120))throw fail('Проверьте название агломерации.');

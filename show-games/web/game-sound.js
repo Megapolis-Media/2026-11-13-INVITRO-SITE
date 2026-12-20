@@ -22,12 +22,17 @@ function nextCue(game, previous, state) {
 }
 
 function keepOutputActive(context) {
-  // Chromium can suspend the real output after a stretch of digital silence.
-  // Low-level noise keeps it active without adding a steady tone.
-  const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+  // Keep the entire envelope above Chromium's -72 dBFS audibility threshold.
+  const buffer = context.createBuffer(1, context.sampleRate * 8, context.sampleRate);
   const samples = buffer.getChannelData(0);
+  const phaseStep = 2 * Math.PI / samples.length;
+  let previousNoise = Math.random() - Math.random();
   for (let index = 0; index < samples.length; index += 1) {
-    samples[index] = (Math.random() - Math.random()) / 16384;
+    const noise = Math.random() - Math.random();
+    const phase = index * phaseStep;
+    const level = .00135 + .00025 * Math.sin(2 * phase) + .0002 * Math.sin(5 * phase + 1);
+    samples[index] = (noise + .5 * previousNoise) * level;
+    previousNoise = noise;
   }
   const source = context.createBufferSource();
   source.buffer = buffer;

@@ -29,12 +29,12 @@ jobs:
           node-version: '24'
       - run: node tests/stack/prepare.mjs
       - run: python3 -B tests/release/test_cutover.py
+      - run: bash tests/release/monitoring.sh
       - run: docker compose config --quiet
       - run: docker compose --parallel 3 build
       - run: docker compose up --wait --wait-timeout 120 --no-build
       - run: node --test tests/stack/scenarios.mjs
       - run: python3 -B tests/release/rehearse.py
-      - run: bash tests/release/monitoring.sh
       - if: failure()
         run: docker compose ps -a
       - if: always() && hashFiles('work/stack-fixture/test.json') != ''

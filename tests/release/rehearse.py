@@ -36,7 +36,7 @@ try:
     r.start()
     r.verify_rows(before)
     # A value-only change without changing the row count must fail the acceptance gate.
-    r.query(r.target,"UPDATE participants SET first='changed'")
+    r.query(r.target,"UPDATE participants SET first=first||'-after-restore'")
     require(r.fingerprint(r.target)!=before,'Modified row undetected')
     require(r.fingerprint(r.source)==before,'Original data changed')
     print('Backup, restore, R2 migration, service probes and mutation detection passed.')

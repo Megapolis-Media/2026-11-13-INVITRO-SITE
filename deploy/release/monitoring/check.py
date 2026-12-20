@@ -29,8 +29,10 @@ for attempt in range(24):
         if all(status.values()):
             print('All nine services scraped, metrics and logs accepted.')
             break
-    except (OSError,ValueError,KeyError):
-        pass
+    except (OSError,ValueError,KeyError) as error:
+        if attempt in (5,15,23):
+            print(type(error).__name__,file=sys.stderr)
+
     time.sleep(3)
 else:
     raise SystemExit('Missing metrics or log acknowledgement')

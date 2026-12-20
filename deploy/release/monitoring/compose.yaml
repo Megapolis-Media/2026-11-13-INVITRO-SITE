@@ -21,7 +21,7 @@ services:
       - ${CONFIG_DIR}/metrics.token:/run/monitor/metrics.token:ro
       - /etc/invitrotv-observability/central-ca.crt:/run/monitor/central-ca.crt:ro
       - /etc/invitrotv-observability/remote-write-token:/run/monitor/remote-write-token:ro
-      - agent:/prometheus
+      - {type: volume, source: agent, target: /prometheus, volume: {nocopy: true}}
   host:
     network_mode: host
     user: "0:0"
@@ -36,7 +36,7 @@ services:
       - ./host.yml:/etc/prometheus/host.yml:ro
       - /etc/invitrotv-observability/central-ca.crt:/run/monitor/central-ca.crt:ro
       - /etc/invitrotv-observability/remote-write-token:/run/monitor/remote-write-token:ro
-      - host:/prometheus
+      - {type: volume, source: host, target: /prometheus, volume: {nocopy: true}}
   alloy:
     <<: *agent
     image: grafana/alloy:v1.12.2@sha256:f94b1c82957accb77cd11385fd5e3600758ef1b1ab79557c97319ad28590735a
@@ -48,7 +48,7 @@ services:
       - /var/log/journal:/var/log/journal:ro
       - /etc/invitrotv-observability/central-ca.crt:/run/monitor/central-ca.crt:ro
       - /etc/invitrotv-observability/loki-write-token:/run/monitor/loki-write-token:ro
-      - alloy:/data
+      - {type: volume, source: alloy, target: /data, volume: {nocopy: true}}
 networks:
   telemetry: {external: true, name: invitro-services_telemetry}
   uplink: {}

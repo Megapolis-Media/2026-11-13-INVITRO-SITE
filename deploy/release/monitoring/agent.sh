@@ -8,6 +8,7 @@ case "$1" in
   check)
     for name in central-ca.crt remote-write-token loki-write-token; do
       [[ -s "$creds/$name" ]] || { echo "Missing monitoring credential $name" >&2; exit 1; }
+      [[ $(stat -c '%u' "$creds/$name") == 0 ]]
     done
     [[ $(stat -c '%u:%a' "$creds") == 0:700 ]]
     ! cmp -s "$creds/remote-write-token" "$creds/loki-write-token" || exit 1

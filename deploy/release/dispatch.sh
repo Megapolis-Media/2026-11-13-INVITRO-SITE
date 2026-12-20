@@ -14,6 +14,6 @@ tree=$(git --git-dir="$root/source.git" rev-parse "$sha^{tree}")
 mkdir -p "$root/approved"
 dst="$root/approved/$sha"
 mkdir "$dst"
-git --git-dir="$root/source.git" archive "$sha" | tar -x -C "$dst"
+git --git-dir="$root/source.git" archive "$sha" | (umask 022; tar -x -C "$dst")
 cd "$dst"
 exec python3 -B deploy/release/cutover.py "$sha"

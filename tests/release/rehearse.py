@@ -5,7 +5,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'deploy/release'))
+SITE = Path(os.environ['TEST_RELEASE_ROOT'])
+if (SITE/'show-games').exists() or not (SITE/'app/api/games/route.ts').is_file():
+    raise RuntimeError('Invalid server checkout')
+sys.path.insert(0,str(SITE/'deploy/release'))
 from release import Release, require, run
 from agents import rehearsal
 

@@ -22,11 +22,11 @@ const mime = {
 };
 const games = new Map();
 const silentSliderValue = -81;
-const defaultDisplaySettings = { backgroundGainDb: -16, backgroundMuted: false };
+const defaultDisplaySettings = { backgroundGainDb: -16, backgroundMuted: true };
 const validNoiseLevel = value => value === null || Number.isInteger(value) && value > silentSliderValue && value <= 0;
 const displaySettings = await openStateFile(dataDirectory, 'display-settings.json', defaultDisplaySettings, saved => ({
   backgroundGainDb: validNoiseLevel(saved?.backgroundGainDb) ? saved.backgroundGainDb : defaultDisplaySettings.backgroundGainDb,
-  backgroundMuted: saved?.backgroundMuted === true,
+  backgroundMuted: saved?.backgroundMuted !== false,
 }));
 const graphics = createFeed();
 const adminTemplate = await readFile(new URL('web/admin.html', import.meta.url), 'utf8');
@@ -62,7 +62,7 @@ const displaySettingsMarkup = `
           value="${defaultDisplaySettings.backgroundGainDb}" aria-describedby="display-noise-hint" disabled>
         <div class="display-audio-scale" aria-hidden="true"><span>−∞</span><span>0 дБ</span></div>
         <p id="display-noise-hint">Общий уровень для всех дисплеев. Если vMix обрезает начало звука после паузы, поднимите фон на несколько дБ.</p>
-        <button id="display-noise-toggle" class="control" type="button" disabled>Выключить фон</button>
+        <button id="display-noise-toggle" class="control" type="button" disabled>Включить фон</button>
         <p id="display-noise-error" role="alert" hidden></p>
       </div>
     </details>`;

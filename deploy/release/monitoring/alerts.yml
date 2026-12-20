@@ -74,3 +74,33 @@ groups:
         labels: {severity: warning, site: invitrotv, environment: production, node: websites-194-58-111-62, project: websites}
         annotations:
           summary: "Проверьте агент отправки журналов ИНВИТРО"
+      - alert: InvitroHostMissing
+        expr: absent_over_time(up{job="invitro-host",site="invitrotv",environment="production",node="websites-194-58-111-62"}[3m]) or up{job="invitro-host",site="invitrotv",environment="production",node="websites-194-58-111-62"} == 0
+        for: 1m
+        labels: {severity: critical, site: invitrotv, environment: production, node: websites-194-58-111-62, project: websites}
+        annotations:
+          summary: "Пропали метрики сервера"
+      - alert: InvitroHostMemory
+        expr: node_memory_MemAvailable_bytes{job="invitro-host",site="invitrotv",environment="production",node="websites-194-58-111-62"} / node_memory_MemTotal_bytes{job="invitro-host",site="invitrotv",environment="production",node="websites-194-58-111-62"} < 0.1
+        for: 3m
+        labels: {severity: critical, site: invitrotv, environment: production, node: websites-194-58-111-62, project: websites}
+        annotations:
+          summary: "Доступно менее 10% памяти сервера"
+      - alert: InvitroDisk
+        expr: node_filesystem_avail_bytes{job="invitro-host",site="invitrotv",environment="production",node="websites-194-58-111-62"} / node_filesystem_size_bytes{job="invitro-host",site="invitrotv",environment="production",node="websites-194-58-111-62"} < 0.15
+        for: 3m
+        labels: {severity: critical, site: invitrotv, environment: production, node: websites-194-58-111-62, project: websites}
+        annotations:
+          summary: "Осталось менее 15% места на диске"
+      - alert: InvitroOom
+        expr: increase(node_vmstat_oom_kill{job="invitro-host",site="invitrotv",environment="production",node="websites-194-58-111-62"}[5m]) > 0 or increase(invitro_container_oom_kills_total{job="invitro-services",site="invitrotv",environment="production",node="websites-194-58-111-62"}[5m]) > 0
+        for: 0m
+        labels: {severity: critical, site: invitrotv, environment: production, node: websites-194-58-111-62, project: websites}
+        annotations:
+          summary: "Ядро завершило процесс из-за нехватки памяти"
+      - alert: InvitroRestart
+        expr: resets(invitro_process_uptime_seconds{job="invitro-services",site="invitrotv",environment="production",node="websites-194-58-111-62"}[10m]) >= 2
+        for: 0m
+        labels: {severity: critical, site: invitrotv, environment: production, node: websites-194-58-111-62, project: websites}
+        annotations:
+          summary: "Повторный перезапуск {{ $labels.service }} за 10 минут"

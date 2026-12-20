@@ -120,6 +120,7 @@ test('one public HTTP endpoint, static site and all eight isolated services', {t
     const [status,body] = await scrape(name,8090+index,true);
     assert.equal(status,200,name);
     assert.ok(body.includes('invitro_ready{service="'+name+'"} 1'),name);
+    if (docker) assert.ok(body.includes('invitro_container_memory_bytes{'),name);
     assert.ok(body.includes('invitro_http_request_duration_seconds_bucket{'),name);
     assert.ok(!body.includes(email) && !body.includes(id) && !body.includes(metrics));
     if (name==='participation') assert.match(body,/invitro_tickets\{service="participation"\} 2/);

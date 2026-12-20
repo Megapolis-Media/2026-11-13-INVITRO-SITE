@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'deploy/release'))
 from release import Release, require, run
+from agents import rehearsal
 
 os.umask(0o077)
 require(os.environ.get('INVITRO_TEST_STACK')=='compose' and os.environ.get('GITHUB_ACTIONS')=='true',
@@ -34,6 +35,7 @@ try:
     r.restore(before)
     require(r.query(r.target,"SELECT count(*) FROM invitro_media.objects")=='2','Missing assets')
     r.start()
+    rehearsal(r)
     r.verify_rows(before)
     # A value-only change without changing the row count must fail the acceptance gate.
     r.query(r.target,"UPDATE participants SET first=first||'-after-restore'")

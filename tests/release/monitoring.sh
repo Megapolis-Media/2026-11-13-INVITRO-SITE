@@ -14,7 +14,7 @@ for token in metrics.token remote-write-token loki-write-token; do
   openssl rand -hex 32 > "$fixture/$token"
 done
 test_container=(docker run --rm --network none --user 0:0 -v "$fixture:/run/monitor:ro" -v "$PWD:/test:ro" -w /test)
-"${test_container[@]}" --entrypoint /bin/promtool "$prom" check config --agent agent.yml
+"${test_container[@]}" --entrypoint /bin/promtool "$prom" check config --agent agent.yml host.yml
 "${test_container[@]}" --entrypoint /bin/promtool "$prom" check rules alerts.yml
 "${test_container[@]}" --entrypoint /bin/promtool "$prom" test rules alerts.test.yml
 "${test_container[@]}" "$alloy" validate /test/logs.alloy

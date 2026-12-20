@@ -13,6 +13,7 @@ case "$1" in
     ! cmp -s "$creds/remote-write-token" "$creds/loki-write-token" || exit 1
     [[ -d /var/log/journal && -s /etc/machine-id ]]
     [[ -z $("${compose[@]}" ps -aq) ]]
+    curl -fsS --max-time 5 http://127.0.0.1:9100/metrics | grep '^node_memory_MemAvailable_bytes ' >/dev/null
     openssl s_client -connect 45.139.78.65:19443 -CAfile "$creds/central-ca.crt" -verify_ip 45.139.78.65 -verify_return_error </dev/null >/dev/null
     "${compose[@]}" pull --quiet
     ;;
@@ -23,7 +24,7 @@ case "$1" in
 CONTAINER_TAG=invitrotv.invitro-services-web-1
 MESSAGE={"stage":"probe","reason":"accepted"}
 EOF
-    python3 check.py
+    python3 check.py || { echo "Telemetry checks failed." >&2; exit 1; }
     ;;
   down) "${compose[@]}" down ;;
   *) exit 2 ;;

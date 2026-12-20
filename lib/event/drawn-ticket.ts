@@ -10,6 +10,23 @@ export function exactTicketId(value:string):number|null {
  return ticket?(ticket.group-1)*1000+Number(ticket.digits)+1:null;
 }
 
+export type RoundTicket = {number:string; name:string; agglomeration:string};
+
+export function prizeMatches(value:string, rows:RoundTicket[]) {
+ const id=exactTicketId(value);
+ const digits=parseTicketNumber(value)?.digits;
+ const two:RoundTicket[]=[], one:RoundTicket[]=[];
+ let main:(RoundTicket & {id:number})|null=null;
+ if(id!==null && digits){
+  for(const row of rows){
+   if(exactTicketId(row.number)===id)main={...row,id};
+   else if(row.number.endsWith(digits.slice(-2)))two.push(row);
+   else if(row.number.endsWith(digits.slice(-1)))one.push(row);
+  }
+ }
+ return {main,two,one};
+}
+
 export function drawnTicketIds(value:string):number[] {
  const ticket=parseTicketNumber(value);
  if(!ticket)return [];

@@ -3,7 +3,18 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { completeGames } from '../participation/complete.mjs';
+import { prizeMatches } from '../../lib/event/drawn-ticket.ts';
 const docker = process.env.INVITRO_TEST_STACK === 'compose';
+
+test('podium uses the exact ticket and keeps suffix prizes exclusive', () => {
+  const rows = ['4-876','4-867','3-867','4-767','2-117','4-687','4-678']
+    .map(number => ({ number, name: 'Участник', agglomeration: 'Тест' }));
+  const { main, two, one } = prizeMatches('04–867', rows);
+  assert.deepEqual(main, { ...rows[1], id: 3868 });
+  assert.deepEqual(two, [rows[2],rows[3]]);
+  assert.deepEqual(one, [rows[4],rows[5]]);
+  assert.deepEqual(prizeMatches('4867',rows.filter(r => r.number !== '4-867')), {main:null,two,one});
+});
 
 test('one public HTTP endpoint, static site and all eight isolated services', {timeout:180000}, async t => {
   const { startStack } = await import(docker ? './docker.mjs' : './start.mjs');
@@ -58,6 +69,8 @@ test('one public HTTP endpoint, static site and all eight isolated services', {t
   assert.equal(profile.agglomeration,'Москва');
   const winner = profile.tickets[1];
   assert.equal((await json(await editor('/api/control?ticket='+winner.number))).id,winner.id);
+  const round = await json(await editor('/api/control?round='+winner.number));
+  assert.equal(prizeMatches(winner.number,round.matches).main?.id,winner.id);
   await json(await editor('/api/control',{action:'overlay',ticket:winner.id,visible:true}));
   const link = new URL((await json(await editor('/api/control',{action:'overlayLink'}))).url);
   assert.equal(link.origin,origin);

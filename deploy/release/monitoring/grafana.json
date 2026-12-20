@@ -1,0 +1,414 @@
+{
+  "uid": "invitro-services-v1",
+  "title": "ИНВИТРО ТВ · сервисы и доставка",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "prom",
+        "type": "datasource",
+        "query": "prometheus",
+        "label": "Prometheus"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Готовность",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "invitro_ready{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\"}",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Память процессов",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "invitro_process_resident_bytes{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\"}",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Запросы в секунду",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(service,status)(rate(invitro_http_requests_total{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\"}[5m]))",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "HTTP 5xx и 429",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(service,status)(increase(invitro_http_requests_total{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\",status=~\"5..|429\"}[5m]))",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Задержка p95",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by (service,route,le)(rate(invitro_http_request_duration_seconds_bucket{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\"}[5m])))",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Задержка p99",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.99,sum by (service,route,le)(rate(invitro_http_request_duration_seconds_bucket{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\"}[5m])))",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Письма и сохранение заявок",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(service,operation,outcome)(increase(invitro_operations_total{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\"}[5m]))",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Ожидают отправки",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\",__name__=~\"invitro_(postcard|ticket)_backlog\"}",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Самое старое письмо",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\",__name__=~\"invitro_(postcard|ticket)_oldest_seconds\"}",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Регистрации, награды и заявки",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\",__name__=~\"invitro_(registrations|tickets|rewards|greetings|postcards)\"}",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "PostgreSQL и пул",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\",__name__=~\"invitro_(postgres_connections|postgres_limit|pool_waiting)\"}",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "База и медиа",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\",__name__=~\"invitro_(postgres_bytes|bytes)\"}",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "CPU процессов",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(invitro_process_cpu_seconds_total{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\"}[5m])",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Время с запуска",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "h": 8,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "invitro_process_uptime_seconds{job=\"invitro-services\",site=\"invitrotv\",environment=\"production\",node=\"websites-194-58-111-62\"}",
+          "legendFormat": "{{service}} {{__name__}} {{route}} {{status}} {{operation}} {{outcome}}"
+        }
+      ]
+    }
+  ]
+}

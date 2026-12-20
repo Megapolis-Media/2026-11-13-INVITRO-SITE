@@ -1,3 +1,4 @@
+import { monitor } from '../../lib/service-metrics.mjs';
 import { createServer } from 'node:http';
 import { activePhase, defaultConfig, updateSavedConfig } from '../../lib/event/config.ts';
 import { isCounterId } from '../../lib/metrika/config.ts';
@@ -69,7 +70,9 @@ export function createPublicReadServer(pool, { logger = console } = {}) {
   ]);
   const health = new Set(['/healthz', '/readyz']);
   const nextFailureLog = new Map();
+  const observe = monitor('public-read',pool,reads,()=>pool.query('SELECT 1 FROM invitro_public.event_snapshot,invitro_public.lottery_snapshot,invitro_public.metrika_snapshot LIMIT 0'));
   return createServer({ headersTimeout: 5_000, requestTimeout: 10_000 }, async (request, response) => {
+    if (await observe(request,response)) return;
     response.setHeader('Cache-Control', 'no-store');
     const path = (request.url ?? '').split('?', 1)[0];
     if (!reads.has(path) && !health.has(path)) {

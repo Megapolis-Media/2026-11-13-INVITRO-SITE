@@ -51,10 +51,10 @@ export async function startStack(t) {
   },'/healthz');
   const { mail, mailbox } = await captureMail(t,sink,mailToken);
   const read = await start('services/public-read/start.mjs',8091,{
-    INVITRO_PUBLIC_READ_DB_URL:login('invitro_public_reader'),
+    INVITRO_METRICS_TOKEN:metrics,INVITRO_PUBLIC_READ_DB_URL:login('invitro_public_reader'),
   });
   const identity = await start('services/identity/server.mjs',8092,{
-    INVITRO_IDENTITY_DB_URL:login('invitro_identity_reader'),INVITRO_IDENTITY_TOKEN:identityToken,
+    INVITRO_METRICS_TOKEN:metrics,INVITRO_IDENTITY_DB_URL:login('invitro_identity_reader'),INVITRO_IDENTITY_TOKEN:identityToken,
   });
   const port = await freePort();
   const origin = 'http://127.0.0.1:' + port;
@@ -71,7 +71,7 @@ export async function startStack(t) {
     const client = name === 'support' ? prefix + '_SERVICE' : prefix;
     const token = randomToken();
     const vars = {
-      INVITRO_PUBLIC_ORIGIN:origin, [prefix+'_DB_URL']:login('invitro_'+name), [client+'_TOKEN']:token,
+      INVITRO_PUBLIC_ORIGIN:origin, INVITRO_METRICS_TOKEN:metrics,[prefix+'_DB_URL']:login('invitro_'+name), [client+'_TOKEN']:token,
     };
     if (name !== 'support') vars.STUDIO_ACCESS_TOKEN = studio;
     if (['participation','broadcast'].includes(name)) Object.assign(vars,{MAIL_SERVICE_TOKEN:mailToken,MAIL_SERVICE_URL:mail});
@@ -89,5 +89,9 @@ export async function startStack(t) {
   await buildSite();
   await buildService(new URL('../../services/web/server.mjs',import.meta.url));
   await start('services/web/dist/server.mjs',port,web);
-  return { origin, studio, auto, sql, mailbox, metrics, stop };
+  const scrape = async (service,port,authorized) => {
+    const res = await fetch('http://127.0.0.1:'+port+'/metrics',{headers:authorized?{Authorization:'Bearer '+metrics}:{}});
+    return [res.status,await res.text()];
+  };
+  return { origin, studio, auto, sql, mailbox, metrics, stop, scrape };
 }

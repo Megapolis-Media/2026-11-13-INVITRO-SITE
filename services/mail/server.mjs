@@ -1,3 +1,4 @@
+import { runtime } from '../../lib/service-metrics.mjs';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -65,7 +66,7 @@ const server = createServer({ requestTimeout: 15_000 }, async (request, response
     return;
   }
   if (request.method === 'GET' && request.url === '/metrics' && authorized(request.headers.authorization, metricsToken)) {
-    response.writeHead(200, { 'Content-Type': metricsContentType }).end(metrics.render());
+    response.writeHead(200, { 'Content-Type': metricsContentType }).end(metrics.render()+runtime('mail',sink || mailConfigured(config)));
     return;
   }
   if (request.method !== 'POST' || request.url !== '/send') {

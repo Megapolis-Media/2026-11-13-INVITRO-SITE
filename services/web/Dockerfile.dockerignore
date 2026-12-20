@@ -28,3 +28,7 @@
 **/.env*
 **/*.key
 **/*.pem
+
+!services/media
+!services/media/*.mjs
+!services/media/package*.json

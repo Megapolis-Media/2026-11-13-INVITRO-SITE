@@ -3,6 +3,7 @@ import {AGGLOMERATIONS} from '@/lib/participant/agglomerations';
 import {ticketSVG,deliverTicket,deliverUserTickets} from '@/lib/participant/ticket-mail';
 import {mailConfigured,mailCodeSecret,sendMail} from '@/lib/mail/transport';
 import {codeMail} from '@/lib/mail/templates';
+import {recordOperation} from '@/lib/observability.mjs';
 import {expiredSupportCookie} from '@/lib/support/cookie';
 import {settings,db,hash,token,fail,identity,sameOrigin,account,accountWithReward,issue,queueMail,lotteryConfig,responseError} from '@/lib/participant/server';
 import {deleteMedia, participantFileLimit, putMedia, readUploadForm} from '@/lib/participant/media';
@@ -69,7 +70,9 @@ export async function POST(req:Request){try{sameOrigin(req);
   }
   try {
    await sendMail(cfg,codeMail(email,code));
+   recordOperation('otp_mail','accepted');
   } catch {
+   recordOperation('otp_mail','failed');
    await d.prepare('DELETE FROM codes WHERE email=? AND hash=?').bind(email,digest).run();
    throw fail('Не удалось отправить письмо. Попробуйте позже.',503);
   }

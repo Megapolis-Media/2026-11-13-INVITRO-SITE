@@ -1,0 +1,42 @@
+name: invitro-telemetry
+x-agent: &agent
+  user: "0:0"
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [telemetry, uplink]
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+
+services:
+  prometheus:
+    <<: *agent
+    image: prom/prometheus:v3.10.0@sha256:4a61322ac1103a0e3aea2a61ef1718422a48fa046441f299d71e660a3bc71ae9
+    command: [--agent, --config.file=/etc/prometheus/agent.yml, --storage.agent.path=/prometheus, --storage.agent.retention.max-time=4h]
+    ports: ["127.0.0.1:19092:9090"]
+    volumes:
+      - ./agent.yml:/etc/prometheus/agent.yml:ro
+      - ${CONFIG_DIR}/metrics.token:/run/monitor/metrics.token:ro
+      - /etc/invitrotv-observability/central-ca.crt:/run/monitor/central-ca.crt:ro
+      - /etc/invitrotv-observability/remote-write-token:/run/monitor/remote-write-token:ro
+      - agent:/prometheus
+  alloy:
+    <<: *agent
+    image: grafana/alloy:v1.12.2@sha256:f94b1c82957accb77cd11385fd5e3600758ef1b1ab79557c97319ad28590735a
+    command: [run, --disable-reporting, --storage.path=/data, --server.http.listen-addr=0.0.0.0:12345, /etc/alloy/config.alloy]
+    ports: ["127.0.0.1:19093:12345"]
+    volumes:
+      - ./logs.alloy:/etc/alloy/config.alloy:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/invitrotv-observability/central-ca.crt:/run/monitor/central-ca.crt:ro
+      - /etc/invitrotv-observability/loki-write-token:/run/monitor/loki-write-token:ro
+      - alloy:/data
+networks:
+  telemetry: {external: true, name: invitro-services_telemetry}
+  uplink: {}
+volumes:
+  agent: {}
+  alloy: {}

@@ -1,0 +1,139 @@
+name: invitro-services
+x-app: &app
+  init: true
+  restart: unless-stopped
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  stop_grace_period: 60s
+  logging:
+    driver: ${INVITRO_LOG_DRIVER:-journald}
+    options:
+      tag: 'invitrotv.{{.Name}}'
+services:
+  web:
+    <<: *app
+    image: invitro-web:${REVISION:?missing release}
+    build:
+      context: ../..
+      dockerfile: services/web/Dockerfile
+      labels:
+        org.opencontainers.image.revision: ${REVISION}
+    env_file:
+      - path: ${CONFIG_DIR:?missing config}/web.env
+        format: raw
+    networks: [telemetry, ingress, api]
+    ports: ["127.0.0.1:18178:8080"]
+  public-read:
+    <<: *app
+    image: invitro-public-read:${REVISION:?missing release}
+    build:
+      context: ../..
+      dockerfile: services/public-read/Dockerfile
+      labels:
+        org.opencontainers.image.revision: ${REVISION}
+    env_file:
+      - path: ${CONFIG_DIR:?missing config}/public-read.env
+        format: raw
+    networks: [telemetry, store, api]
+  identity:
+    <<: *app
+    image: invitro-identity:${REVISION:?missing release}
+    build:
+      context: ../..
+      dockerfile: services/identity/Dockerfile
+      labels:
+        org.opencontainers.image.revision: ${REVISION}
+    env_file:
+      - path: ${CONFIG_DIR:?missing config}/identity.env
+        format: raw
+    networks: [telemetry, store, profiles]
+  participation:
+    <<: *app
+    image: invitro-participation:${REVISION:?missing release}
+    build:
+      context: ../..
+      dockerfile: services/participation/Dockerfile
+      labels:
+        org.opencontainers.image.revision: ${REVISION}
+    env_file:
+      - path: ${CONFIG_DIR:?missing config}/participation.env
+        format: raw
+    networks: [telemetry, api, store, delivery]
+  broadcast:
+    <<: *app
+    image: invitro-broadcast:${REVISION:?missing release}
+    build:
+      context: ../..
+      dockerfile: services/broadcast/Dockerfile
+      labels:
+        org.opencontainers.image.revision: ${REVISION}
+    env_file:
+      - path: ${CONFIG_DIR:?missing config}/broadcast.env
+        format: raw
+    networks: [telemetry, api, store, profiles, delivery]
+  event:
+    <<: *app
+    image: invitro-event:${REVISION:?missing release}
+    build:
+      context: ../..
+      dockerfile: services/event/Dockerfile
+      labels:
+        org.opencontainers.image.revision: ${REVISION}
+    env_file:
+      - path: ${CONFIG_DIR:?missing config}/event.env
+        format: raw
+    networks: [telemetry, api, store]
+  media:
+    <<: *app
+    image: invitro-media:${REVISION:?missing release}
+    build:
+      context: ../..
+      dockerfile: services/media/Dockerfile
+      labels:
+        org.opencontainers.image.revision: ${REVISION}
+    env_file:
+      - path: ${CONFIG_DIR:?missing config}/media.env
+        format: raw
+    networks: [telemetry, api, profiles, store]
+  support:
+    <<: *app
+    image: invitro-support:${REVISION:?missing release}
+    build:
+      context: ../..
+      dockerfile: services/support/Dockerfile
+      labels:
+        org.opencontainers.image.revision: ${REVISION}
+    env_file:
+      - path: ${CONFIG_DIR:?missing config}/support.env
+        format: raw
+    networks: [telemetry, api, profiles, store, support-egress]
+  mail:
+    <<: *app
+    image: invitro-mail:${REVISION:?missing release}
+    build:
+      context: ../..
+      dockerfile: services/mail/Dockerfile
+      labels:
+        org.opencontainers.image.revision: ${REVISION}
+    env_file:
+      - path: ${CONFIG_DIR:?missing config}/mail.env
+        format: raw
+    networks: [telemetry, delivery, smtp-egress]
+    secrets: [invitro_mail_token, invitro_metrics_token]
+networks:
+  telemetry: {internal: true}
+  ingress: {}
+  api: {internal: true}
+  profiles: {internal: true}
+  delivery: {internal: true}
+  smtp-egress: {}
+  support-egress: {}
+  store:
+    external: true
+    name: ${STORE_NETWORK:?missing PostgreSQL network}
+secrets:
+  invitro_mail_token:
+    file: ${CONFIG_DIR}/mail.token
+  invitro_metrics_token:
+    file: ${CONFIG_DIR}/metrics.token

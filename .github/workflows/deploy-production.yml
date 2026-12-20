@@ -15,11 +15,16 @@ jobs:
   deploy:
     if: github.repository == 'Megapolis-Media/2026-11-13-INVITRO-SITE' && !github.event.deleted
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 55
     environment:
       name: production
       url: https://invitrotv.ru
     steps:
+      - name: Require migration controller
+        env:
+          MODE: ${{ vars.INVITRO_RELEASE_CONTROLLER }}
+        run: |
+          [[ "$MODE" == "services-v1" ]] || { echo "::error::Prepare the migration controller before releasing."; exit 1; }
       - name: Release the approved master commit
         env:
           SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
@@ -44,4 +49,9 @@ jobs:
             -o ConnectTimeout=15 -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
             -- "$SSH_USER@$SSH_HOST" "$GITHUB_SHA"
       - name: Check the public site
-        run: curl --fail --silent --show-error --retry 3 --max-time 10 --output /dev/null https://invitrotv.ru/api/event
+        run: |
+          set -euo pipefail
+          for path in / /api/event /api/lottery/stats; do
+            sha=$(curl -fsS --retry 3 --max-time 10 -o /dev/null -w '%header{x-invitro-revision}' "https://invitrotv.ru$path")
+            [[ "$sha" == "$GITHUB_SHA" ]]
+          done

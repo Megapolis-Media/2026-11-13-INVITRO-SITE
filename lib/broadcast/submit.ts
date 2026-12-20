@@ -1,3 +1,4 @@
+import { recordOperation } from '../observability.mjs';
 import { db, hash, fail } from '@/lib/participant/server';
 import { sessionProfile, type SessionProfile } from '@/lib/participant/session-profile';
 import { deleteMedia, participantFileLimit, putMedia } from '@/lib/participant/media';
@@ -111,5 +112,6 @@ export async function submitBroadcast(request: Request, form: FormData) {
   ).first();
   if (!reserved) return existingPost(id, user, ip);
   if (attachment && user) await attach(id, user, attachment, type, now);
+  recordOperation(card ? 'postcard_save' : 'broadcast_save','accepted');
   return saved(id, card ? await deliverPostcard(id) : 'editor');
 }

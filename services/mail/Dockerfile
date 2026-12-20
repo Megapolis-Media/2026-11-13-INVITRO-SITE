@@ -3,7 +3,7 @@ WORKDIR /app
 ENV NODE_ENV=production INVITRO_MAIL_BIND=0.0.0.0
 COPY services/mail/package.json services/mail/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-COPY lib/observability.mjs ./lib/
+COPY lib/observability.mjs lib/service-metrics.mjs ./lib/
 COPY lib/mail/transport.ts ./lib/mail/
 COPY services/mail/server.mjs ./services/mail/
 USER node

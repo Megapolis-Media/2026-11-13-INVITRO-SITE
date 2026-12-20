@@ -21,15 +21,15 @@ const web = {
   AUTODJ_READ_TOKEN_SHA256:createHash('sha256').update(auto).digest('hex'),
 };
 await env('postgres',{POSTGRES_DB:'postgres',POSTGRES_USER:'test_owner',POSTGRES_PASSWORD:randomToken()});
-await env('public-read',{INVITRO_PUBLIC_READ_DB_URL:database('invitro_public_reader')});
-await env('identity',{INVITRO_IDENTITY_DB_URL:database('invitro_identity_reader'),INVITRO_IDENTITY_TOKEN:identity});
+await env('public-read',{INVITRO_METRICS_TOKEN:metrics,INVITRO_PUBLIC_READ_DB_URL:database('invitro_public_reader')});
+await env('identity',{INVITRO_METRICS_TOKEN:metrics,INVITRO_IDENTITY_DB_URL:database('invitro_identity_reader'),INVITRO_IDENTITY_TOKEN:identity});
 await env('mock',{MOCK_KEY:support,MOCK_ORIGIN:origin});
 for (const [index,name] of ['participation','broadcast','event','media','support'].entries()) {
   const prefix = 'INVITRO_'+name.toUpperCase();
   const client = name === 'support' ? prefix + '_SERVICE' : prefix;
   const token = randomToken();
   const vars = {
-    INVITRO_PUBLIC_ORIGIN:origin, [prefix+'_DB_URL']:database('invitro_'+name), [client+'_TOKEN']:token,
+    INVITRO_PUBLIC_ORIGIN:origin, INVITRO_METRICS_TOKEN:metrics,[prefix+'_DB_URL']:database('invitro_'+name), [client+'_TOKEN']:token,
   };
   if (name !== 'support') vars.STUDIO_ACCESS_TOKEN = studio;
   if (['participation','broadcast'].includes(name)) Object.assign(vars,{MAIL_SERVICE_TOKEN:mail,MAIL_SERVICE_URL:'http://mail-capture:8090'});

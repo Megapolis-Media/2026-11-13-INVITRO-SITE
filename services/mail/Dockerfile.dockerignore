@@ -8,3 +8,5 @@
 !lib/observability.mjs
 !lib/mail
 !lib/mail/transport.ts
+
+!lib/service-metrics.mjs

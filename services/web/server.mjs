@@ -1,3 +1,4 @@
+import { runtime } from '../../lib/service-metrics.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -67,7 +68,7 @@ const server = createServer({ headersTimeout:5000, requestTimeout:60000 }, async
         res.writeHead(401).end();
         return;
       }
-      res.writeHead(200,{'Content-Type':metricsContentType}).end(metrics.render());
+      res.writeHead(200,{'Content-Type':metricsContentType}).end(metrics.render()+runtime('web',true));
       return;
     }
     const name = routeName(path);

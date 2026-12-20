@@ -10,3 +10,7 @@
 !lib/event/config.ts
 !lib/metrika
 !lib/metrika/config.ts
+
+!lib
+!lib/observability.mjs
+!lib/service-metrics.mjs

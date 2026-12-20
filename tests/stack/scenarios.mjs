@@ -7,7 +7,7 @@ const docker = process.env.INVITRO_TEST_STACK === 'compose';
 
 test('one public HTTP endpoint, static site and all eight isolated services', {timeout:180000}, async t => {
   const { startStack } = await import(docker ? './docker.mjs' : './start.mjs');
-  const { origin, studio, auto, sql, mailbox, metrics, stop, bundle } = await startStack(t);
+  const { origin, studio, auto, sql, mailbox, metrics, stop, scrape, bundle } = await startStack(t);
   const request = (path, {body, cookie, headers, method} = {}) => fetch(origin + path, {
     method:method ?? (body === undefined ? 'GET' : 'POST'),
     headers:{Origin:origin,...(cookie && {Cookie:cookie}),
@@ -113,6 +113,25 @@ test('one public HTTP endpoint, static site and all eight isolated services', {t
     const { browserCheck } = await import('./browser.mjs');
     await browserCheck(origin,studio,t);
   }
+  assert.match(text,/invitro_ready\{service="web"\} 1/);
+  const names = ['mail','public-read','identity','participation','broadcast','event','media','support'];
+  for (const [index,name] of names.entries()) {
+    assert.equal((await scrape(name,8090+index,false))[0],name==="mail" ? 404 : 401,name);
+    const [status,body] = await scrape(name,8090+index,true);
+    assert.equal(status,200,name);
+    assert.ok(body.includes('invitro_ready{service="'+name+'"} 1'),name);
+    assert.ok(body.includes('invitro_http_request_duration_seconds_bucket{'),name);
+    assert.ok(!body.includes(email) && !body.includes(id) && !body.includes(metrics));
+    if (name==='participation') assert.match(body,/invitro_tickets\{service="participation"\} 2/);
+    if (name==='broadcast') assert.match(body,/operation="postcard_mail",outcome="accepted"\} 1/);
+  }
+  await stop(8090);
+  const delayed = await json(await greet({kind:'postcard',email:'offline@example.invalid',template:'snow-mail'}));
+  assert.equal(delayed.delivery,'queued');
+  assert.equal(sql("SELECT count(*) FROM broadcast_posts WHERE delivery='queued' AND state='saved'"),'1');
+  const [,failure] = await scrape('broadcast',8094,true);
+  assert.match(failure,/operation="postcard_mail",outcome="failed"\} 1/);
+  assert.match(failure,/invitro_postcard_backlog\{service="broadcast"\} 1/);
   await stop(8097);
   assert.equal((await request('/support-api/session',{cookie})).status,503);
   assert.equal((await command({action:'heartbeat'})).status,200);
@@ -124,4 +143,9 @@ test('one public HTTP endpoint, static site and all eight isolated services', {t
   assert.equal((await editor('/api/studio')).status,200);
   assert.equal((await greet({})).status,200);
   assert.equal(sql('SELECT count(*) FROM tickets'),'2');
+  const fingerprint = await readFile('deploy/release/verify.sql','utf8');
+  const before = sql(fingerprint);
+  assert.match(before,/tickets\|2\|[0-9a-f]{64}/);
+  sql("UPDATE participants SET first='changed'");
+  assert.notEqual(sql(fingerprint),before);
 });

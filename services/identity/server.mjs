@@ -1,3 +1,4 @@
+import { monitor } from '../../lib/service-metrics.mjs';
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -38,7 +39,9 @@ async function digestFrom(request) {
   return digestPattern.test(digest) ? digest : null;
 }
 
+const observe = monitor('identity',pool,new Set(['/v1/session/profile']),()=>pool.query("SELECT invitro_identity.find_profile(repeat('0',64))"));
 const server = createServer({ headersTimeout: 5_000, requestTimeout: 10_000 }, async (request, response) => {
+  if (await observe(request,response)) return;
   response.setHeader('Cache-Control', 'no-store');
   try {
     if (request.method === 'GET' && request.url === '/readyz') {

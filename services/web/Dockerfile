@@ -11,6 +11,13 @@ RUN --mount=type=cache,target=/app/.sites-runtime/pnpm-store pnpm install --froz
 COPY . .
 RUN NODE_ENV=production node services/web/build.mjs
 
+FROM build AS transfer
+COPY services/media/package*.json ./services/media/
+RUN cd services/media && npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY services/media/*.mjs ./services/media/
+ENV WRANGLER_SEND_METRICS=false INVITRO_MEDIA_DB_URL_FILE=/input/media.url
+ENTRYPOINT ["node","services/media/migrate.mjs"]
+
 FROM ${NODE_IMAGE}
 WORKDIR /app
 ENV NODE_ENV=production INVITRO_WEB_BIND=0.0.0.0

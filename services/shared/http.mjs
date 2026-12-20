@@ -1,3 +1,4 @@
+import { monitor } from '../../lib/service-metrics.mjs';
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
@@ -47,7 +48,9 @@ export function serve({ service, dbUrl, token, env, bind, port, routes, ready, a
   env.DB = database(pool, service);
 
   let activeUploads = 0;
+  const observe = monitor(service,pool,routes,()=>typeof ready === 'function' ? ready(pool) : pool.query(ready),config('INVITRO_METRICS_TOKEN'));
   const server = createServer({ headersTimeout: 5000, requestTimeout: uploads.size ? 60000 : 10000 }, async (request, response) => {
+    if (await observe(request,response)) return;
     const { method } = request;
     const url = new URL(publicOrigin);
     response.setHeader('Cache-Control', 'no-store');

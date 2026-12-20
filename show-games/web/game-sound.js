@@ -21,6 +21,21 @@ function nextCue(game, previous, state) {
   }
 }
 
+function keepOutputActive(context) {
+  // Chromium can suspend the real output after a stretch of digital silence.
+  // Low-level noise keeps it active without adding a steady tone.
+  const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let index = 0; index < samples.length; index += 1) {
+    samples[index] = (Math.random() - Math.random()) / 16384;
+  }
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  source.connect(context.destination);
+  source.start();
+}
+
 export function displaySound(game) {
   // The operator's embedded previews are always silent.
   if (window.parent !== window || !window.AudioContext) return () => {};
@@ -28,6 +43,7 @@ export function displaySound(game) {
   let context;
   try { context = new window.AudioContext(); }
   catch { return () => {}; }
+  keepOutputActive(context);
   const buffers = new Map([...transitions, ...(banks[game] ?? [])].map(cue => [
     cue,
     fetch(`/sounds/${cue}.ogg`)

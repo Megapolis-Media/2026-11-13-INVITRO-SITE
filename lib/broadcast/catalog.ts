@@ -6,4 +6,4 @@ export const postcards=[
  {id:'gift-delivery',title:'Доставка чудес',subtitle:'Голубой фургон с подарками в заснеженном лесу',image:'/postcards/gift-delivery.webp'},
  {id:'winter-warmth',title:'Зимнее тепло',subtitle:'Две кружки горячего чая у морозного окна',image:'/postcards/winter-warmth.webp'},
 ];
-export async function sendBroadcast(form:FormData){const r=await fetch('/api/messages',{method:'POST',body:form});const value:any=await r.json();if(!r.ok)throw new Error(value.error||'Не удалось отправить. ваш текст остался в форме.');return value as {saved:boolean,delivery:'sent'|'queued'|'editor',id:string};}
+export async function sendBroadcast(form:FormData){const r=await fetch('/api/messages',{method:'POST',body:form});const value:any=await r.json();if(!r.ok)throw new Error(value.error||'Не удалось отправить. ваш текст остался в форме.');return value as {saved:boolean,delivery:'sent'|'queued'|'editor'|'undelivered',id:string};}

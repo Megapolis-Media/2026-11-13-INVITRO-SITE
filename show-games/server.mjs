@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { isIPv4 } from 'node:net';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RequestError, send } from './http.mjs';
-import { createFeed } from './live-game.mjs';
+import { readCommand, RequestError, send } from './http.mjs';
+import { createFeed, openStateFile } from './live-game.mjs';
 import { displayFiles, mechanics, staticFiles } from './mechanics.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
@@ -21,6 +21,13 @@ const mime = {
   svg: 'image/svg+xml', webp: 'image/webp', ogg: 'audio/ogg',
 };
 const games = new Map();
+const silentSliderValue = -81;
+const defaultDisplaySettings = { backgroundGainDb: -16, backgroundMuted: false };
+const validNoiseLevel = value => value === null || Number.isInteger(value) && value > silentSliderValue && value <= 0;
+const displaySettings = await openStateFile(dataDirectory, 'display-settings.json', defaultDisplaySettings, saved => ({
+  backgroundGainDb: validNoiseLevel(saved?.backgroundGainDb) ? saved.backgroundGainDb : defaultDisplaySettings.backgroundGainDb,
+  backgroundMuted: saved?.backgroundMuted === true,
+}));
 const graphics = createFeed();
 const adminTemplate = await readFile(new URL('web/admin.html', import.meta.url), 'utf8');
 const controlMarkup = new Map(await Promise.all(mechanics.map(async ({ id, control }) =>
@@ -37,8 +44,28 @@ await Promise.all(mechanics.map(async entry => {
 for (const game of games.values()) game?.watch?.(() => graphics.publish());
 
 function graphicsState() {
-  return Object.fromEntries(mechanics.map(({ id }) => [id, games.get(id)?.snapshot?.() ?? null]));
+  return {
+    ...Object.fromEntries(mechanics.map(({ id }) => [id, games.get(id)?.snapshot?.() ?? null])),
+    displaySettings: displaySettings.read(),
+  };
 }
+
+const displaySettingsMarkup = `
+    <details class="display-settings">
+      <summary>Настройки дисплеев</summary>
+      <div class="display-audio">
+        <div class="display-audio-heading">
+          <label for="display-noise">Фоновый сигнал vMix</label>
+          <output id="display-noise-level" for="display-noise">−${Math.abs(defaultDisplaySettings.backgroundGainDb)} дБ</output>
+        </div>
+        <input id="display-noise" type="range" min="${silentSliderValue}" max="0" step="1"
+          value="${defaultDisplaySettings.backgroundGainDb}" aria-describedby="display-noise-hint" disabled>
+        <div class="display-audio-scale" aria-hidden="true"><span>−∞</span><span>0 дБ</span></div>
+        <p id="display-noise-hint">Общий уровень для всех дисплеев. Если vMix обрезает начало звука после паузы, поднимите фон на несколько дБ.</p>
+        <button id="display-noise-toggle" class="control" type="button" disabled>Выключить фон</button>
+        <p id="display-noise-error" role="alert" hidden></p>
+      </div>
+    </details>`;
 
 function renderDirectory(heading, showControls) {
   const cards = mechanics.map(({ id, title, description }) => `
@@ -58,6 +85,7 @@ function renderDirectory(heading, showControls) {
   return adminTemplate
     .replaceAll('<!-- title -->', heading)
     .replace('<!-- controls -->', () => controls)
+    .replace('<!-- display settings -->', showControls ? displaySettingsMarkup : '')
     .replace('<!-- game layout -->', showControls ? ' games-controls' : '')
     .replace('<!-- games -->', () => cards);
 }
@@ -105,14 +133,33 @@ async function handle(request, response, host, operator) {
   }
 
   if (!operator && request.method !== 'GET') throw new RequestError(403, 'Управление доступно в приложении.');
+  const isSettingsCommand = request.method === 'POST' && url.pathname === '/display-settings/action';
   const id = url.pathname.split('/')[1];
-  if (!games.has(id)) throw new RequestError(404, 'Страница не найдена.');
   const game = games.get(id);
-  if (!game) throw new RequestError(503, 'Проверьте папку данных этой игры.');
+  if (!isSettingsCommand) {
+    if (!games.has(id)) throw new RequestError(404, 'Страница не найдена.');
+    if (!game) throw new RequestError(503, 'Проверьте папку данных этой игры.');
+  }
   if (request.method === 'POST' && (request.headers.origin !== origin || request.headers['content-type'] !== 'application/json')) {
     throw new RequestError(403, 'Откройте игровую панель, чтобы управлять игрой.');
   }
-  await game.handle(request, response, url, operator);
+  if (isSettingsCommand) {
+    const command = await readCommand(request, 1024);
+    let update;
+    if (command?.action === 'level' && validNoiseLevel(command.level)) update = { backgroundGainDb: command.level };
+    else if (command?.action === 'mute' && typeof command.muted === 'boolean') update = { backgroundMuted: command.muted };
+    else throw new RequestError(422, 'Выберите уровень фона в пределах шкалы или измените его состояние.');
+    await displaySettings.update(state => {
+      const next = { ...state, ...update };
+      return next.backgroundGainDb === state.backgroundGainDb && next.backgroundMuted === state.backgroundMuted ? state : next;
+    }, () => {
+      graphics.publish();
+      for (const game of games.values()) game?.publish();
+    });
+    response.writeHead(204).end();
+    return;
+  }
+  await game.handle(request, response, url, operator, displaySettings.read);
 }
 
 function createEndpoint(host, displayOnly) {

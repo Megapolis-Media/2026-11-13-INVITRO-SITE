@@ -30,53 +30,65 @@ export function overlaySide(side) {
   return side;
 }
 
-export async function createLiveGame(directory, {
-  id, initial, restore = state => state, action, publicState, moderatorState = state => state,
-  canShow = () => true, asset, bodyLimit = 64 * 1024,
-}) {
+export async function openStateFile(directory, filename, initial, restore = state => state) {
   await mkdir(directory, { recursive: true });
-  const path = join(directory, 'game.json');
-  let state;
+  const path = join(directory, filename);
+  let state = initial;
   try {
     state = restore(JSON.parse(await readFile(path, 'utf8')));
   } catch (error) {
-    if (error.code !== 'ENOENT') throw new Error(`Не удалось прочитать сохранённую игру: ${path}`, { cause: error });
-    state = initial;
+    if (error.code !== 'ENOENT') throw new Error(`Не удалось прочитать сохранённые данные: ${path}`, { cause: error });
   }
-  const feed = createFeed();
-  const listeners = new Set();
   let pending = Promise.resolve();
-
-  function mutate(command) {
+  function update(transform, publish) {
     const result = pending.then(async () => {
-      let next;
-      if (command?.action === 'visibility') {
-        if (typeof command.visible !== 'boolean') throw new RequestError(422, 'Выберите, показывать ли оверлей.');
-        if (command.visible && !canShow(state)) throw new RequestError(409, 'Сначала покажите вопрос из пульта игры.');
-        next = state.visible === command.visible ? state : { ...state, visible: command.visible };
-      } else next = action(state, command);
+      const next = transform(state);
       if (next === state) return;
       const temporary = `${path}.${process.pid}.tmp`;
       await writeFile(temporary, JSON.stringify(next));
       await rename(temporary, path);
       state = next;
-      feed.publish();
-      for (const listener of listeners) listener();
+      publish();
     });
     pending = result.catch(() => {});
     return result;
   }
+  return { read: () => state, update };
+}
+
+export async function createLiveGame(directory, {
+  id, initial, restore, action, publicState, moderatorState = state => state,
+  canShow = () => true, asset, bodyLimit = 64 * 1024,
+}) {
+  const store = await openStateFile(directory, 'game.json', initial, restore);
+  const feed = createFeed();
+  const listeners = new Set();
+
+  function mutate(command) {
+    return store.update(state => {
+      if (command?.action !== 'visibility') return action(state, command);
+      if (typeof command.visible !== 'boolean') throw new RequestError(422, 'Выберите, показывать ли оверлей.');
+      if (command.visible && !canShow(state)) throw new RequestError(409, 'Сначала покажите вопрос из пульта игры.');
+      return state.visible === command.visible ? state : { ...state, visible: command.visible };
+    }, () => {
+      feed.publish();
+      for (const listener of listeners) listener();
+    });
+  }
 
   return {
-    async handle(request, response, url, operator) {
+    async handle(request, response, url, operator, displaySettings = () => ({})) {
       const route = url.pathname.slice(id.length + 1);
       if (request.method === 'GET') {
         if (route === '/events') {
-          const project = operator && url.searchParams.get('view') === 'moderator' ? moderatorState : publicState;
-          feed.connect(response, () => project(state));
+          if (operator && url.searchParams.get('view') === 'moderator') {
+            feed.connect(response, () => moderatorState(store.read()));
+          } else {
+            feed.connect(response, () => ({ ...publicState(store.read()), ...displaySettings() }));
+          }
           return;
         }
-        if (asset?.(state, response, route, operator)) return;
+        if (asset?.(store.read(), response, route, operator)) return;
       }
       if (request.method === 'POST' && route === '/action' && operator) {
         await mutate(await readCommand(request, bodyLimit));
@@ -86,9 +98,11 @@ export async function createLiveGame(directory, {
       throw new RequestError(404, 'Страница не найдена.');
     },
     snapshot() {
+      const state = store.read();
       return { ...publicState(state), canShow: canShow(state) };
     },
     watch(listener) { listeners.add(listener); },
+    publish: feed.publish,
     stop() { feed.stop(); },
   };
 }

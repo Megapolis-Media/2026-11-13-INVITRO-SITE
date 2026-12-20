@@ -3,7 +3,8 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createHttpMetrics, metricsContentType } from '../../lib/observability.mjs';
-import { mailConfigured, sendMail } from '../../lib/mail/transport.ts';
+import { receiptCache, suppressed } from './receipts.mjs';
+import { Undeliverable, mailConfigured, sendMail } from '../../lib/mail/transport.ts';
 
 const metrics = createHttpMetrics('mail');
 const maxBytes = 4 * 1024 * 1024;
@@ -18,6 +19,8 @@ const config = {
   SMTP_PASSWORD: process.env.SMTP_PASSWORD,
   RESEND_API_KEY: process.env.RESEND_API_KEY,
 };
+const reconcile = process.env.INVITRO_DELIVERY_REPORTS==='1' && !sink && config.SMTP_PASSWORD;
+const receipts = reconcile ? receiptCache(config) : null;
 let active = 0;
 
 function secret(variable, name) {
@@ -46,7 +49,9 @@ async function messageBody(request) {
       typeof message.text !== 'string') {
     throw new TypeError('Invalid message');
   }
-  const { to, subject, text, html, idempotencyKey, attachments } = message;
+  const { to, subject, text, html, idempotencyKey, attachments, attempted } = message;
+  if (attempted!==undefined && (!Number.isSafeInteger(attempted) || !/^\d{13}$/.test(String(attempted))))
+    throw new TypeError('Invalid attempt');
   if (attachments !== undefined && (!Array.isArray(attachments) || attachments.some(item =>
     !item || typeof item.filename !== 'string' || typeof item.content !== 'string' || typeof item.contentType !== 'string' ||
     (item.cid !== undefined && typeof item.cid !== 'string')))) throw new TypeError('Invalid attachment');
@@ -54,7 +59,7 @@ async function messageBody(request) {
       (idempotencyKey !== undefined && (typeof idempotencyKey !== 'string' ||
         !/^[a-z0-9._-]{1,128}$/i.test(idempotencyKey)))) throw new TypeError('Invalid message');
   return {
-    to, subject, text, html, idempotencyKey,
+    to, subject, text, html, idempotencyKey, attempted,
     attachments: attachments?.map(({ filename, content, contentType, cid }) => ({ filename, content, contentType, cid })),
   };
 }
@@ -66,8 +71,13 @@ const server = createServer({ requestTimeout: 15_000 }, async (request, response
     return;
   }
   if (request.method === 'GET' && request.url === '/metrics' && authorized(request.headers.authorization, metricsToken)) {
-    response.writeHead(200, { 'Content-Type': metricsContentType }).end(metrics.render()+runtime('mail',sink || mailConfigured(config)));
+    response.writeHead(200, { 'Content-Type': metricsContentType }).end(metrics.render()+runtime('mail',sink || mailConfigured(config))+
+        (receipts ? 'invitro_mail_report_timestamp_seconds '+Math.floor(receipts.updated()/1000)+'\n' : ''));
     return;
+  }
+  if (request.method==='GET' && request.url==='/receipts') {
+    if (!authorized(request.headers.authorization,mailToken)) return response.writeHead(401).end();
+    return response.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(receipts?.entries() ?? []));
   }
   if (request.method !== 'POST' || request.url !== '/send') {
     response.writeHead(404).end();
@@ -90,8 +100,16 @@ const server = createServer({ requestTimeout: 15_000 }, async (request, response
       try {
         const message = await messageBody(request).catch(() => undefined);
         if (message) {
-          if (!sink) await sendMail(config, message);
-          status = 204;
+          try {
+            if (!sink) await sendMail(config,message);
+            status = 204;
+          } catch (error) {
+            if (message.attempted && (error instanceof Undeliverable ||
+                (reconcile && await suppressed(config,message.to)))) {
+              status = 422;
+              response.setHeader('X-Invitro-Delivery','undelivered');
+            } else throw error;
+          }
         } else {
           status = message === null ? 413 : 400;
         }

@@ -21,6 +21,29 @@ function nextCue(game, previous, state) {
   }
 }
 
+function keepOutputActive(context) {
+  // The slider's 0 dB setting raises the unscaled noise from about -64 to -52 dBFS RMS.
+  const buffer = context.createBuffer(1, context.sampleRate * 8, context.sampleRate);
+  const samples = buffer.getChannelData(0);
+  const phaseStep = 2 * Math.PI / samples.length;
+  let previousNoise = Math.random() - Math.random();
+  for (let index = 0; index < samples.length; index += 1) {
+    const noise = Math.random() - Math.random();
+    const phase = index * phaseStep;
+    const level = .00135 + .00025 * Math.sin(2 * phase) + .0002 * Math.sin(5 * phase + 1);
+    samples[index] = (noise + .5 * previousNoise) * level;
+    previousNoise = noise;
+  }
+  const source = context.createBufferSource();
+  const gain = context.createGain();
+  gain.gain.value = 0;
+  source.buffer = buffer;
+  source.loop = true;
+  source.connect(gain).connect(context.destination);
+  source.start();
+  return gain.gain;
+}
+
 export function displaySound(game) {
   // The operator's embedded previews are always silent.
   if (window.parent !== window || !window.AudioContext) return () => {};
@@ -28,6 +51,7 @@ export function displaySound(game) {
   let context;
   try { context = new window.AudioContext(); }
   catch { return () => {}; }
+  const backgroundGain = keepOutputActive(context);
   const buffers = new Map([...transitions, ...(banks[game] ?? [])].map(cue => [
     cue,
     fetch(`/sounds/${cue}.ogg`)
@@ -38,6 +62,7 @@ export function displaySound(game) {
   let previous;
   let playing;
   let sequence = 0;
+  let noiseGain = 0;
 
   function resume() {
     if (context.state !== 'running') void context.resume().catch(() => {});
@@ -57,6 +82,16 @@ export function displaySound(game) {
   }
 
   return async state => {
+    const level = state?.backgroundGainDb;
+    const nextGain = Number.isFinite(level) && !state.backgroundMuted ? 10 ** ((level + 12) / 20) : 0;
+    if (nextGain !== noiseGain) {
+      noiseGain = nextGain;
+      const now = context.currentTime;
+      const currentGain = backgroundGain.value;
+      backgroundGain.cancelScheduledValues(now);
+      backgroundGain.setValueAtTime(currentGain, now);
+      backgroundGain.linearRampToValueAtTime(nextGain, now + .08);
+    }
     const cue = nextCue(game, previous, state);
     previous = state;
     if (!cue || context.state !== 'running') return;

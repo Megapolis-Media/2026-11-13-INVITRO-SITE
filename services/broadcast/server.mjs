@@ -1,3 +1,4 @@
+import { followReceipts } from '../shared/receipts.mjs';
 import { config, serve } from '../shared/http.mjs';
 import { env } from './environment.mjs';
 import { submitBroadcast } from '../../lib/broadcast/submit.ts';
@@ -32,6 +33,7 @@ async function submit(request) {
 }
 
 serve({
+  onPool: pool => { if (process.env.INVITRO_DELIVERY_REPORTS==='1') followReceipts('broadcast',pool,env); },
   service: 'broadcast', env,
   dbUrl: config('INVITRO_BROADCAST_DB_URL'), token: config('INVITRO_BROADCAST_TOKEN'),
   bind: process.env.INVITRO_BROADCAST_BIND, port: 8094,

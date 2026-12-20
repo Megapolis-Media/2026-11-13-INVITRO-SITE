@@ -4,13 +4,23 @@
 body { margin: 0; min-height: 100vh; background: var(--paper); color: var(--navy); font: 16px/1.45 "Segoe UI", Arial, sans-serif; }
 button, select, input, textarea { font: inherit; }
 button { cursor: pointer; }
-:is(button, a, input, textarea, select):focus-visible { outline: 3px solid #ff5601; outline-offset: 3px; }
+:is(button, a, input, textarea, select, summary):focus-visible { outline: 3px solid #ff5601; outline-offset: 3px; }
 .width { width: min(100% - 2rem, 74rem); margin-inline: auto; }
 .top { padding-block: .85rem; border-bottom: 1px solid #c8dce2; background: #fff; }
 .brand { display: flex; align-items: center; gap: .75rem; }
 .wordmark { display: block; width: clamp(7rem, 19vw, 10rem); height: auto; }
 main { padding-block: clamp(1.25rem, 3vh, 2rem) 2rem; }
 h1 { margin: 0 0 1.25rem; font-size: clamp(1.95rem, 5vw, 3rem); line-height: 1.04; letter-spacing: -.05em; }
+.display-settings { margin-bottom: .9rem; border: 1px solid var(--border); border-radius: 1rem; background: #fff; }
+.display-settings summary { padding: .6rem 1rem; font-weight: 650; cursor: pointer; }
+.display-audio { max-width: 34rem; padding: 0 1rem .85rem; }
+.display-audio-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; align-items: baseline; font-weight: 650; }
+.display-audio output { color: var(--teal); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.display-audio input { display: block; width: 100%; min-height: 44px; margin: 0; accent-color: var(--teal); }
+.display-audio-scale { display: flex; justify-content: space-between; margin: -.35rem 0 .45rem; color: var(--muted); font-size: .82rem; }
+.display-audio p { margin: 0; color: var(--muted); font-size: .9rem; }
+#display-noise-toggle { margin-top: .6rem; }
+#display-noise-error { margin-top: .35rem; color: #a12e21; }
 .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr)); gap: .65rem; padding: 0; margin: 0; list-style: none; }
 .games-controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); align-items: start; gap: .9rem; }
 .game { min-width: 0; padding: clamp(.85rem, 2vw, 1.25rem); border: 1px solid var(--border); border-radius: 1rem; background: #fff; box-shadow: 0 .4rem 1.8rem #1c627212; }

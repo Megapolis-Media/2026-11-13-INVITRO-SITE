@@ -126,6 +126,22 @@ test('one public HTTP endpoint, static site and all eight isolated services', {t
     if (name==='participation') assert.match(body,/invitro_tickets\{service="participation"\} 2/);
     if (name==='broadcast') assert.match(body,/operation="postcard_mail",outcome="accepted"\} 1/);
   }
+  // Permanent bounces stay visible but neither age the queue nor resend.
+  const ticketId = Number(winner.id);
+  assert.ok(Number.isInteger(ticketId));
+  sql("UPDATE broadcast_posts SET delivery='undelivered' WHERE kind='postcard';"+
+    "UPDATE ticket_mail SET state='undelivered',attempted=1 WHERE ticket="+ticketId);
+  const failedCards=await json(await editor('/api/studio?section=postcards&filter=undelivered'));
+  assert.equal(failedCards.total,1);
+  assert.equal((await json(await editor('/api/studio',{id:failedCards.rows[0].id}))).delivery,'undelivered');
+  await json(await editor('/api/admin',{action:'retryMail'}));
+  assert.equal((await json(await command({action:'emailTicket',id:ticketId}))).delivery,'undelivered');
+  assert.equal(sql("SELECT count(*) FROM ticket_mail WHERE state='undelivered'"),'1');
+  for(const [name,port,kind] of [['participation',8093,'ticket'],['broadcast',8094,'postcard']]) {
+    const [,body]=await scrape(name,port,true);
+    assert.ok(body.includes('invitro_'+kind+'_undelivered{service="'+name+'"} 1'));
+    assert.ok(body.includes('invitro_'+kind+'_oldest_seconds{service="'+name+'"} 0'));
+  }
   await stop(8090);
   const delayed = await json(await greet({kind:'postcard',email:'offline@example.invalid',template:'snow-mail'}));
   assert.equal(delayed.delivery,'queued');

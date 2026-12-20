@@ -28,8 +28,11 @@ jobs:
         with:
           node-version: '24'
       - run: bash tests/release/checkout.sh
+      - run: npm ci --prefix services/mail --ignore-scripts --no-fund --no-audit
+      - run: node --test tests/stack/mail-receipts.mjs
       - run: node tests/stack/prepare.mjs
       - run: python3 -B tests/release/test_cutover.py
+      - run: python3 -B tests/release/test_update.py
       - run: bash tests/release/monitoring.sh
       - run: docker compose config --quiet
       - run: docker compose --parallel 3 build

@@ -6,7 +6,7 @@ import {demoPage} from './demo';
 import './inbox.css';
 
 const icons={greetings:MessageCircle,orders:Music2,postcards:Mail,messages:Headphones,files:Paperclip};
-const deliveryLabels={sent:'Отправлено',sending:'Отправляется',queued:'В очереди'};
+const deliveryLabels={undelivered:'Не доставлено',sent:'Отправлено',sending:'Отправляется',queued:'В очереди'};
 const date=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 const headings={greetings:'Кому и что передать',orders:'Исполнитель и песня',postcards:'Получатель',messages:'Обращение',files:'Файл'};
 
@@ -89,7 +89,7 @@ export default function Inbox({authorization,demo=false}:{authorization:string,d
       const response=await fetch('/api/studio',{method:'POST',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({id})});
       const body=await response.json() as {delivery?:string,error?:string};
       if(!response.ok)throw Error(body.error||'Не удалось отправить письмо.');
-      setNotice(body.delivery==='sent'?'Письмо передано почтовому сервису.':'Письмо ещё не отправлено. Проверьте статус отправки.');
+      setNotice(body.delivery==='undelivered'?'Не доставлено. Проверьте адрес получателя.':body.delivery==='sent'?'Письмо передано почтовому сервису.':'Письмо ещё не отправлено. Проверьте статус отправки.');
       setRevision(n=>n+1);
     }catch(e){setNotice((e as Error).message)}finally{setSending('')}
   }

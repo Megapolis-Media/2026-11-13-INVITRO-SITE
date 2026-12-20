@@ -9,7 +9,7 @@ export type Section = keyof typeof sections;
 export const filters = {
   greetings: { all: 'Все приветы', text: 'Только текст', media: 'С вложением' },
   orders: { all: 'Все заказы', dedication: 'С посвящением' },
-  postcards: { all: 'Все статусы', queued: 'В очереди', sending: 'Отправляются', sent: 'Отправлены' },
+  postcards: { all: 'Все статусы', queued: 'В очереди', sending: 'Отправляются', sent: 'Отправлены', undelivered: 'Не доставлено' },
   messages: { all: 'Все обращения', support: 'Техподдержка', organizers: 'Организаторам' },
   files: { all: 'Все файлы', image: 'Фото', audio: 'Аудио', video: 'Видео' },
 } as const;
@@ -23,7 +23,7 @@ export type InboxRow = {
   email?: string;
   body?: string | null;
   track?: string;
-  delivery?: 'sent' | 'sending' | 'queued';
+  delivery?: 'sent' | 'sending' | 'queued' | 'undelivered';
   media?: string;
   kind?: string;
 };

@@ -7,6 +7,50 @@ const cards = [...document.querySelectorAll('[data-game]')].map(card => ({
 }));
 const error = document.querySelector('.graphics-error');
 
+function displayAudioControl() {
+  const slider = document.querySelector('#display-noise');
+  const output = document.querySelector('#display-noise-level');
+  const feedback = document.querySelector('#display-noise-error');
+  let savedLevel;
+  let draft = null;
+  let pending = Promise.resolve();
+
+  function showLevel(level) {
+    slider.value = level;
+    const text = `−${Math.abs(level)} дБFS`;
+    output.value = text;
+    slider.setAttribute('aria-valuetext', text);
+  }
+
+  slider.addEventListener('input', () => {
+    draft = { level: slider.valueAsNumber };
+    showLevel(draft.level);
+  });
+  slider.addEventListener('change', () => {
+    const selected = draft;
+    pending = pending.then(async () => {
+      if (!selected || draft !== selected) return;
+      message(feedback, '');
+      try {
+        await sendCommand('display-settings', { backgroundNoiseDb: selected.level });
+      } catch (failure) {
+        if (draft === selected) {
+          if (savedLevel !== undefined) showLevel(savedLevel);
+          message(feedback, failure.message);
+        }
+      } finally {
+        if (draft === selected) draft = null;
+      }
+    });
+  });
+
+  return settings => {
+    savedLevel = settings?.backgroundNoiseDb;
+    slider.disabled = savedLevel === undefined;
+    if (!draft && !slider.disabled) showLevel(savedLevel);
+  };
+}
+
 for (const view of cards) {
   const preview = view.frame.parentElement;
   new ResizeObserver(() => {
@@ -34,9 +78,12 @@ for (const view of cards) {
 }
 
 if (cards.length) {
+  const updateAudio = displayAudioControl();
   subscribe('/graphics/events', states => {
+    updateAudio(states.displaySettings);
     for (const view of cards) view.update(states[view.id]);
   }, () => {
+    updateAudio(null);
     for (const view of cards) view.update(null);
   });
 }

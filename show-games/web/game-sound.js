@@ -22,7 +22,7 @@ function nextCue(game, previous, state) {
 }
 
 function keepOutputActive(context) {
-  // Keep the entire envelope above Chromium's -72 dBFS audibility threshold.
+  // The unscaled noise has a nominal level of approximately -64 dBFS RMS.
   const buffer = context.createBuffer(1, context.sampleRate * 8, context.sampleRate);
   const samples = buffer.getChannelData(0);
   const phaseStep = 2 * Math.PI / samples.length;
@@ -35,10 +35,13 @@ function keepOutputActive(context) {
     previousNoise = noise;
   }
   const source = context.createBufferSource();
+  const gain = context.createGain();
+  gain.gain.value = 0;
   source.buffer = buffer;
   source.loop = true;
-  source.connect(context.destination);
+  source.connect(gain).connect(context.destination);
   source.start();
+  return gain.gain;
 }
 
 export function displaySound(game) {
@@ -48,7 +51,7 @@ export function displaySound(game) {
   let context;
   try { context = new window.AudioContext(); }
   catch { return () => {}; }
-  keepOutputActive(context);
+  const backgroundGain = keepOutputActive(context);
   const buffers = new Map([...transitions, ...(banks[game] ?? [])].map(cue => [
     cue,
     fetch(`/sounds/${cue}.ogg`)
@@ -59,6 +62,7 @@ export function displaySound(game) {
   let previous;
   let playing;
   let sequence = 0;
+  let noiseLevel;
 
   function resume() {
     if (context.state !== 'running') void context.resume().catch(() => {});
@@ -78,6 +82,11 @@ export function displaySound(game) {
   }
 
   return async state => {
+    const nextLevel = state?.backgroundNoiseDb;
+    if (Number.isFinite(nextLevel) && nextLevel !== noiseLevel) {
+      noiseLevel = nextLevel;
+      backgroundGain.setTargetAtTime(10 ** ((noiseLevel + 64) / 20), context.currentTime, .035);
+    }
     const cue = nextCue(game, previous, state);
     previous = state;
     if (!cue || context.state !== 'running') return;

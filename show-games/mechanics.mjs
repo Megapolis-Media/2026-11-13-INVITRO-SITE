@@ -32,7 +32,7 @@ const poll = {
 };
 
 export const mechanics = [grid, poll];
-const reservedIds = new Set(['admin', 'assets', 'display']);
+const reservedIds = new Set(['admin', 'assets', 'display', 'display-settings']);
 
 for (const { id, control, display, assets, controlAssets = {} } of mechanics) {
   if (!/^[a-z][a-z0-9-]*$/.test(id) || reservedIds.has(id)) {

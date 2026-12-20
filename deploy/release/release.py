@@ -79,8 +79,8 @@ class Release:
             NODE,'node','/configure.mjs',self.target,self.pg)
         self.compose('config','--quiet')
         self.compose('--parallel','3','build')
-        run('docker','build','-q','-f',REPO/'services/web/Dockerfile','--target','transfer',
-            '--tag',self.image,REPO,timeout=1200)
+        # The VPS uses Compose's built-in BuildKit. Standalone docker build uses the legacy builder.
+        self.compose('--profile','offline-transfer','build','transfer')
         require(not self.compose('ps','-aq'), 'Existing service project. Refusing initial migration')
         for name in ['web','mail',*SERVICES]:
             actual = run('docker','inspect','--type=image','-f','{{index .Config.Labels "org.opencontainers.image.revision"}}',

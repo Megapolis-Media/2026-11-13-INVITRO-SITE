@@ -11,6 +11,14 @@ x-app: &app
     options:
       tag: 'invitrotv.{{.Name}}'
 services:
+  transfer:
+    profiles: [offline-transfer]
+    image: invitro-transfer:${REVISION:?missing release}
+    build:
+      context: ../..
+      dockerfile: services/web/Dockerfile
+      target: transfer
+    network_mode: none
   web:
     <<: *app
     image: invitro-web:${REVISION:?missing release}

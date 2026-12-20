@@ -21,11 +21,13 @@ const mime = {
   svg: 'image/svg+xml', webp: 'image/webp', ogg: 'audio/ogg',
 };
 const games = new Map();
-const noiseRange = { min: -90, max: -58 };
-const defaultDisplaySettings = { backgroundNoiseDb: -68 };
-const validNoiseLevel = value => Number.isInteger(value) && value >= noiseRange.min && value <= noiseRange.max;
-const displaySettings = await openStateFile(dataDirectory, 'display-settings.json', defaultDisplaySettings, saved =>
-  validNoiseLevel(saved?.backgroundNoiseDb) ? { backgroundNoiseDb: saved.backgroundNoiseDb } : defaultDisplaySettings);
+const silentSliderValue = -81;
+const defaultDisplaySettings = { backgroundGainDb: -16, backgroundMuted: false };
+const validNoiseLevel = value => value === null || Number.isInteger(value) && value > silentSliderValue && value <= 0;
+const displaySettings = await openStateFile(dataDirectory, 'display-settings.json', defaultDisplaySettings, saved => ({
+  backgroundGainDb: validNoiseLevel(saved?.backgroundGainDb) ? saved.backgroundGainDb : defaultDisplaySettings.backgroundGainDb,
+  backgroundMuted: saved?.backgroundMuted === true,
+}));
 const graphics = createFeed();
 const adminTemplate = await readFile(new URL('web/admin.html', import.meta.url), 'utf8');
 const controlMarkup = new Map(await Promise.all(mechanics.map(async ({ id, control }) =>
@@ -54,11 +56,13 @@ const displaySettingsMarkup = `
       <div class="display-audio">
         <div class="display-audio-heading">
           <label for="display-noise">Фоновый сигнал vMix</label>
-          <output id="display-noise-level" for="display-noise">−${Math.abs(defaultDisplaySettings.backgroundNoiseDb)} дБFS</output>
+          <output id="display-noise-level" for="display-noise">−${Math.abs(defaultDisplaySettings.backgroundGainDb)} дБ</output>
         </div>
-        <input id="display-noise" type="range" min="${noiseRange.min}" max="${noiseRange.max}" step="1"
-          value="${defaultDisplaySettings.backgroundNoiseDb}" aria-describedby="display-noise-hint" disabled>
+        <input id="display-noise" type="range" min="${silentSliderValue}" max="0" step="1"
+          value="${defaultDisplaySettings.backgroundGainDb}" aria-describedby="display-noise-hint" disabled>
+        <div class="display-audio-scale" aria-hidden="true"><span>−∞</span><span>0 дБ</span></div>
         <p id="display-noise-hint">Общий уровень для всех дисплеев. Если vMix обрезает начало звука после паузы, поднимите фон на несколько дБ.</p>
+        <button id="display-noise-toggle" class="control" type="button" disabled>Выключить фон</button>
         <p id="display-noise-error" role="alert" hidden></p>
       </div>
     </details>`;
@@ -140,9 +144,15 @@ async function handle(request, response, host, operator) {
     throw new RequestError(403, 'Откройте игровую панель, чтобы управлять игрой.');
   }
   if (isSettingsCommand) {
-    const { backgroundNoiseDb } = await readCommand(request, 1024) ?? {};
-    if (!validNoiseLevel(backgroundNoiseDb)) throw new RequestError(422, 'Выберите уровень фона в пределах шкалы.');
-    await displaySettings.update(state => state.backgroundNoiseDb === backgroundNoiseDb ? state : { backgroundNoiseDb }, () => {
+    const command = await readCommand(request, 1024);
+    let update;
+    if (command?.action === 'level' && validNoiseLevel(command.level)) update = { backgroundGainDb: command.level };
+    else if (command?.action === 'mute' && typeof command.muted === 'boolean') update = { backgroundMuted: command.muted };
+    else throw new RequestError(422, 'Выберите уровень фона в пределах шкалы или измените его состояние.');
+    await displaySettings.update(state => {
+      const next = { ...state, ...update };
+      return next.backgroundGainDb === state.backgroundGainDb && next.backgroundMuted === state.backgroundMuted ? state : next;
+    }, () => {
       graphics.publish();
       for (const game of games.values()) game?.publish();
     });

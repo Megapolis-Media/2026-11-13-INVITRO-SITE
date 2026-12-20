@@ -22,7 +22,7 @@ function nextCue(game, previous, state) {
 }
 
 function keepOutputActive(context) {
-  // The unscaled noise has a nominal level of approximately -64 dBFS RMS.
+  // The slider's 0 dB setting raises the unscaled noise from about -64 to -52 dBFS RMS.
   const buffer = context.createBuffer(1, context.sampleRate * 8, context.sampleRate);
   const samples = buffer.getChannelData(0);
   const phaseStep = 2 * Math.PI / samples.length;
@@ -62,7 +62,7 @@ export function displaySound(game) {
   let previous;
   let playing;
   let sequence = 0;
-  let noiseLevel;
+  let noiseGain = 0;
 
   function resume() {
     if (context.state !== 'running') void context.resume().catch(() => {});
@@ -82,10 +82,15 @@ export function displaySound(game) {
   }
 
   return async state => {
-    const nextLevel = state?.backgroundNoiseDb;
-    if (Number.isFinite(nextLevel) && nextLevel !== noiseLevel) {
-      noiseLevel = nextLevel;
-      backgroundGain.setTargetAtTime(10 ** ((noiseLevel + 64) / 20), context.currentTime, .035);
+    const level = state?.backgroundGainDb;
+    const nextGain = Number.isFinite(level) && !state.backgroundMuted ? 10 ** ((level + 12) / 20) : 0;
+    if (nextGain !== noiseGain) {
+      noiseGain = nextGain;
+      const now = context.currentTime;
+      const currentGain = backgroundGain.value;
+      backgroundGain.cancelScheduledValues(now);
+      backgroundGain.setValueAtTime(currentGain, now);
+      backgroundGain.linearRampToValueAtTime(nextGain, now + .08);
     }
     const cue = nextCue(game, previous, state);
     previous = state;

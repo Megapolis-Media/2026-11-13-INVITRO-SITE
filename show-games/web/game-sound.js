@@ -1,0 +1,76 @@
+const banks = {
+  grid: ['grid-open', 'grid-reset'],
+  poll: ['poll-question', 'poll-correct', 'poll-wrong'],
+};
+const transitions = ['studio-in', 'studio-out'];
+
+function nextCue(game, previous, state) {
+  if (!previous || !state) return;
+  if (!state.visible) return previous.visible ? 'studio-out' : undefined;
+  if (game === 'poll' && state.roundId && state.roundId !== previous.roundId) return 'poll-question';
+  if (!previous.visible) return 'studio-in';
+  if (game === 'grid') {
+    if (state.cards.some((card, index) => card.open && !previous.cards[index]?.open)) return 'grid-open';
+    if (previous.cards.some(card => card.open) && state.cards.every(card => !card.open)) return 'grid-reset';
+  }
+  if (game === 'poll') {
+    if (state.strike && state.strike.id !== previous.strike?.id) return 'poll-wrong';
+    if (state.answers.some((answer, index) => answer !== null && previous.answers[index] === null)) {
+      return 'poll-correct';
+    }
+  }
+}
+
+export function displaySound(game) {
+  // The operator's embedded previews are always silent.
+  if (window.parent !== window || !window.AudioContext) return () => {};
+
+  let context;
+  try { context = new window.AudioContext(); }
+  catch { return () => {}; }
+  const buffers = new Map([...transitions, ...(banks[game] ?? [])].map(cue => [
+    cue,
+    fetch(`/sounds/${cue}.ogg`)
+      .then(response => response.ok ? response.arrayBuffer() : Promise.reject())
+      .then(data => context.decodeAudioData(data))
+      .catch(() => null),
+  ]));
+  let previous;
+  let playing;
+  let sequence = 0;
+
+  function resume() {
+    if (context.state !== 'running') void context.resume().catch(() => {});
+  }
+  // Browsers that block autoplay can resume on the display's first interaction.
+  resume();
+  window.addEventListener('click', resume);
+  window.addEventListener('keydown', resume);
+
+  function releaseVoice() {
+    if (!playing) return;
+    const now = context.currentTime;
+    playing.gain.gain.setValueAtTime(1, now);
+    playing.gain.gain.linearRampToValueAtTime(0, now + .045);
+    playing.source.stop(now + .05);
+    playing = undefined;
+  }
+
+  return async state => {
+    const cue = nextCue(game, previous, state);
+    previous = state;
+    if (!cue || context.state !== 'running') return;
+    const request = ++sequence;
+    const buffer = await buffers.get(cue);
+    if (!buffer || request !== sequence || context.state !== 'running') return;
+    releaseVoice();
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    source.connect(gain).connect(context.destination);
+    const voice = { source, gain };
+    source.onended = () => { if (playing === voice) playing = undefined; };
+    playing = voice;
+    source.start();
+  };
+}

@@ -1,0 +1,68 @@
+name: invitro-participation-rehearsal
+
+services:
+  postgres:
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_DB: invitro_participation_test
+      POSTGRES_USER: rehearsal_owner
+      POSTGRES_PASSWORD: rehearsal-owner-only
+    volumes:
+      - ../../tests/participation/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ./participation.sql:/docker-entrypoint-initdb.d/20-participation.sql:ro
+      - ../../tests/participation/fixtures.sql:/docker-entrypoint-initdb.d/30-fixtures.sql:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [store]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "rehearsal_owner", "-d", "invitro_participation_test"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  mail-fixture:
+    image: node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+    command: ["node", "/rehearsal-mail.mjs"]
+    user: node
+    volumes:
+      - ../../tests/participation/rehearsal-mail.mjs:/rehearsal-mail.mjs:ro
+    secrets: [invitro_mail_token]
+    ports: ["127.0.0.1:18485:8090"]
+    networks: [store, test]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/messages').then(r=>{if(!r.ok)process.exitCode=1;}).catch(()=>process.exitCode=1)"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+
+  participation:
+    build:
+      context: ../..
+      dockerfile: services/participation/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mail-fixture:
+        condition: service_healthy
+    environment:
+      INVITRO_PUBLIC_ORIGIN: https://invitro.test
+      INVITRO_PARTICIPATION_DB_URL: postgres://rehearsal_participation:rehearsal-participation-only@postgres/invitro_participation_test
+      INVITRO_PARTICIPATION_TOKEN_FILE: /run/secrets/invitro_participation_token
+      MAIL_SERVICE_URL: http://mail-fixture:8090
+      MAIL_SERVICE_TOKEN_FILE: /run/secrets/invitro_mail_token
+      MAIL_OTP_SECRET: rehearsal-otp-only
+      STUDIO_ACCESS_TOKEN: participation-rehearsal-studio-key
+    secrets: [invitro_participation_token, invitro_mail_token]
+    ports: ["127.0.0.1:18484:8093"]
+    networks: [store, test]
+
+networks:
+  store:
+    internal: true
+  test:
+
+secrets:
+  invitro_participation_token:
+    file: ../../work/microservices-rehearsal/participation.token
+  invitro_mail_token:
+    file: ../../work/microservices-rehearsal/mail.token

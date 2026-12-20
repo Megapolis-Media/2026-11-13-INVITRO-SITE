@@ -3,22 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Суперигра ИНВИТРО · Дисплей</title>
+  <title>Карточки · Дисплей ИНВИТРО</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/cast.css">
   <link rel="stylesheet" href="/grid/game.css">
   <script type="module" src="/grid/display.js"></script>
 </head>
 <body class="cast-page">
-  <main class="cast-placement cast-third grid-cast" id="placement" hidden>
-    <section class="cabinet" aria-label="Игровое поле">
+  <main class="cast-placement cast-third grid-cast" id="placement" data-visible="false" aria-hidden="true">
+    <section class="cabinet cast-metal-frame" aria-label="Игровое поле">
       <div class="cabinet-screen">
-        <ol class="board" id="board" aria-label="Девять ячеек"></ol>
+        <ol class="board" id="board" aria-label="Десять ячеек"></ol>
       </div>
-      <footer class="cabinet-footer">
-        <span class="signal" aria-hidden="true"></span>
-        <p id="counter">Открыто 0 из 9</p>
-      </footer>
     </section>
     <p class="visually-hidden" id="reveal" role="status" aria-atomic="true"></p>
   </main>

@@ -22,7 +22,7 @@ const sources = {
     FROM media f LEFT JOIN participants p ON p.id=f.user WHERE f.consent=1`,
 };
 const conditions: Record<string,string> = {
-  all: '1', media: 'media IS NOT NULL', text: 'media IS NULL', dedication: "coalesce(body,'')<>''",
+  all: 'TRUE', media: 'media IS NOT NULL', text: 'media IS NULL', dedication: "coalesce(body,'')<>''",
   queued: "delivery='queued'", sending: "delivery='sending'", sent: "delivery='sent'",
   support: "kind='support'", organizers: "kind='organizers'",
   image: "kind LIKE 'image/%'", audio: "kind LIKE 'audio/%'", video: "kind LIKE 'video/%'",

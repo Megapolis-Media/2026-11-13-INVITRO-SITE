@@ -1,5 +1,6 @@
 """Exercise migration, both studios, ticket limits and concurrent issuance against actual SQL."""
 import concurrent.futures
+from contextlib import closing
 import json
 from pathlib import Path
 import re
@@ -29,9 +30,8 @@ def count(db, user):
 
 
 if __name__ == '__main__':
-    with tempfile.TemporaryDirectory() as tmp:
-        db_path = tmp+'/lottery.db'
-        db = sqlite3.connect(db_path)
+    with tempfile.TemporaryDirectory() as tmp, closing(sqlite3.connect(Path(tmp) / 'lottery.db')) as db:
+        db_path = Path(tmp) / 'lottery.db'
         migrations = sorted((root / 'drizzle').glob('*.sql'))
         completion_migration = next(i for i, f in enumerate(migrations) if f.name == '0006_game_completions.sql')
         for f in migrations[:completion_migration]:
@@ -71,10 +71,8 @@ if __name__ == '__main__':
         db.commit()
 
         def claim(_):
-            con=sqlite3.connect(db_path, timeout=30)
-            with con:
+            with closing(sqlite3.connect(db_path, timeout=30)) as con, con:
                 issue(con,'music')
-            con.close()
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
             list(pool.map(claim,range(48)))

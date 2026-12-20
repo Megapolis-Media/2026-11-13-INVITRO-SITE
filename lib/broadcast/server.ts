@@ -2,6 +2,7 @@ import {settings,db} from '@/lib/participant/server';
 import {mailConfigured,sendMail} from '@/lib/mail/transport';
 import {postcardMail} from '@/lib/mail/postcard';
 import {postcards} from './catalog';
+import {recordOperation} from '../observability.mjs';
 /** Persist first; mail success is only claimed after the transport accepts it. */
 export async function deliverPostcard(id:string){
  const cfg=settings(),d=db();
@@ -12,6 +13,6 @@ export async function deliverPostcard(id:string){
   const art=postcards.find(t=>t.id===p.template)!;
   const message=postcardMail({to:p.recipient_email,recipient:p.recipient,body:p.body,sender:p.sender_name,position:p.position},art,p.id);
   await sendMail(cfg,{...message,idempotencyKey:'postcard-'+p.id});
-  await d.prepare("UPDATE broadcast_posts SET delivery='sent' WHERE id=?").bind(id).run();return 'sent';
- }catch{await d.prepare("UPDATE broadcast_posts SET delivery='queued' WHERE id=?").bind(id).run();return 'queued';}
+  await d.prepare("UPDATE broadcast_posts SET delivery='sent' WHERE id=?").bind(id).run();recordOperation('postcard_mail','accepted');return 'sent';
+ }catch{recordOperation('postcard_mail','failed');await d.prepare("UPDATE broadcast_posts SET delivery='queued' WHERE id=?").bind(id).run();return 'queued';}
 }

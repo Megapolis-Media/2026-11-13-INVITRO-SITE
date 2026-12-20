@@ -1,0 +1,16 @@
+**
+!services
+!services/public-read
+!services/public-read/package.json
+!services/public-read/package-lock.json
+!services/public-read/server.mjs
+!services/public-read/start.mjs
+!lib
+!lib/event
+!lib/event/config.ts
+!lib/metrika
+!lib/metrika/config.ts
+
+!lib
+!lib/observability.mjs
+!lib/service-metrics.mjs

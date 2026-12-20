@@ -1,12 +1,16 @@
 import {db,identity,hash,token,fail,sameOrigin,accountWithReward,issue,queueMail,responseError} from '@/lib/participant/server';
 import {deliverUserTickets} from '@/lib/participant/ticket-mail';
 import {playable,requiredIds} from '@/lib/games/catalog';
+import {forwardParticipation} from '@/lib/participant/forward';
 
 export const dynamic='force-dynamic';
 type Studio=keyof typeof playable;
 type Row={id:string,user:string,game:Studio,question:string,letters:string,attempts:number,solved:number,created:number,expires:number};
 const totals={yak:requiredIds.yak.length,pelsh:requiredIds.pelsh.length};
-export function GET(){return Response.json({totals},{headers:{'Cache-Control':'no-cache'}})}
+export async function GET(req: Request){
+ const forwarded=await forwardParticipation(req);
+ return forwarded??Response.json({totals},{headers:{'Cache-Control':'no-cache'}});
+}
 
 function options(q:typeof playable.pelsh[number]) {
  return [q.title,...q.distractors].sort((a,b)=>a.localeCompare(b,'ru')).map((title,i)=>({id:'choice-'+i,title}));
@@ -68,7 +72,10 @@ async function startParticipantRound(user:string, game:Studio, pageId:string, no
 export async function POST(req:Request){
  try{
   sameOrigin(req);
-  const b=await req.json() as Record<string,unknown>,d=db(),now=Date.now();
+  const b=await req.json() as Record<string,unknown>;
+  const forwarded=await forwardParticipation(req,b);
+  if(forwarded)return forwarded;
+  const d=db(),now=Date.now();
   const pageId=typeof b.practiceSession==='string'&&/^[a-f0-9-]{36}$/.test(b.practiceSession)?b.practiceSession:'';
   let user:string,guest=false;
   const headers:Record<string,string>={'Cache-Control':'no-store'};

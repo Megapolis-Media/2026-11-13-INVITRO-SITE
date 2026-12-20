@@ -1,3 +1,4 @@
+import { forwardEvent } from '@/lib/event/forward';
 import { authorize } from '@/lib/event/server';
 import { fail, responseError, sameOrigin } from '@/lib/participant/server';
 import { metrikaSettings } from '@/lib/metrika/config';
@@ -9,6 +10,8 @@ const headers = { 'Cache-Control': 'no-store' };
 export async function GET(request: Request) {
   try {
     authorize(request);
+    const forwarded = await forwardEvent(request, '/api/admin/metrika');
+    if (forwarded) return forwarded;
     return Response.json(await readMetrika(), { headers });
   } catch (error) {
     return responseError(error);
@@ -23,6 +26,8 @@ export async function POST(request: Request) {
     let settings;
     try { settings = metrikaSettings(body); }
     catch (error) { throw fail((error as Error).message); }
+    const forwarded = await forwardEvent(request, '/api/admin/metrika', settings);
+    if (forwarded) return forwarded;
     return Response.json(await saveMetrika(settings), { headers });
   } catch (error) {
     return responseError(error);

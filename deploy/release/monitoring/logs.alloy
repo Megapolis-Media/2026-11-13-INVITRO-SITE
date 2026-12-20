@@ -1,0 +1,54 @@
+discovery.relabel "invitro" {
+  targets = []
+  rule {
+    source_labels = ["__journal_container_tag"]
+    regex = "invitrotv[.]invitro-services-(web|mail|public-read|identity|participation|broadcast|event|media|support)-[0-9]+"
+    action = "keep"
+  }
+  rule {
+    source_labels = ["__journal_container_tag"]
+    regex = "invitrotv[.]invitro-services-(.+)-[0-9]+"
+    target_label = "service"
+    replacement = "$1"
+  }
+}
+
+loki.source.journal "invitro" {
+  path = "/var/log/journal"
+  max_age = "1h"
+  labels = { environment = "production", project = "websites", site = "invitrotv", node = "websites-194-58-111-62" }
+  relabel_rules = discovery.relabel.invitro.rules
+  forward_to = [loki.process.safe.receiver]
+}
+
+loki.process "safe" {
+  // Extract only known values. No fallback to the original message.
+  stage.regex {
+    expression = "\\x22stage\\x22:\\x22(?P<stage>http|postcard_mail|ticket_mail|otp_mail|postcard_save|media_write|media_cleanup|probe)\\x22,\\x22reason\\x22:\\x22(?P<reason>http_[0-9]{3}|operation_failed|accepted)\\x22"
+  }
+  stage.labels {
+    values = { stage = "", reason = "" }
+  }
+  stage.match {
+    selector = "{site=\"invitrotv\",stage=\"\"}"
+    action = "drop"
+  }
+  stage.template {
+    source = "safe"
+    template = "stage={{ .stage }} reason={{ .reason }}"
+  }
+  stage.output {
+    source = "safe"
+  }
+  forward_to = [loki.write.central.receiver]
+}
+
+loki.write "central" {
+  endpoint {
+    url = "https://45.139.78.65:19443/loki/api/v1/push"
+    bearer_token_file = "/run/monitor/loki-write-token"
+    tls_config {
+      ca_file = "/run/monitor/central-ca.crt"
+    }
+  }
+}

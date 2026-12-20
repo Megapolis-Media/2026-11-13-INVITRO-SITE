@@ -27,16 +27,11 @@ internal sealed class Launcher : Form
     private readonly Icon appIcon;
     private readonly Icon trayIcon;
     private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
-    private readonly ToolStripMenuItem trayDisplay = new ToolStripMenuItem("Открыть дисплей");
     private readonly ComboBox addresses = SelectBox("IP-адрес");
-    private readonly ComboBox displays = SelectBox("Дисплей игры");
     private readonly NumericUpDown port = new NumericUpDown {
         AccessibleName = "Порт", Minimum = 1, Maximum = 65535, Dock = DockStyle.Fill,
     };
-    private readonly Button apply = ActionButton("Запустить сервер", true);
-    private readonly Button copy = ActionButton("Копировать", false);
-    private readonly Button open = ActionButton("Открыть", false);
-    private readonly TextBox displayUrl = new TextBox { ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = "Ссылка на дисплей" };
+    private readonly Button apply = ActionButton("Запустить сервер");
     private readonly Label status = new Label { AutoSize = true, Dock = DockStyle.Fill, Text = "Запускаем сервер…" };
     private readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Paper };
     private ServerReady ready;
@@ -83,32 +78,21 @@ internal sealed class Launcher : Form
         port.Value = preferences.port;
         PopulateAddresses(preferences.address);
         addresses.DropDown += delegate { PopulateAddresses(SelectedAddress); };
-        displays.SelectedIndexChanged += delegate { RefreshDisplay(); };
         apply.Click += async delegate { await StartServer(); };
-        copy.Click += delegate {
-            if (displayUrl.Text.Length == 0) return;
-            try { Clipboard.SetText(displayUrl.Text); status.Text = "Ссылка скопирована."; }
-            catch (System.Runtime.InteropServices.ExternalException) { status.Text = "Буфер обмена занят. Повторите копирование."; }
-        };
-        open.Click += delegate { OpenDisplay(); };
 
         trayMenu.Items.Add("Открыть панель", null, delegate { Reveal(); });
-        trayMenu.Items.Add(trayDisplay);
         trayMenu.Items.Add(new ToolStripSeparator());
         trayMenu.Items.Add("Выйти", null, async delegate { await Quit(); });
-        trayDisplay.Click += delegate { OpenDisplay(); };
         tray = new NotifyIcon { Text = Title, Icon = trayIcon, ContextMenuStrip = trayMenu, Visible = true };
         tray.DoubleClick += delegate { Reveal(); };
         server.Exited += delegate {
             OnUi(delegate {
                 if (exiting || (restart != null && !restart.IsCompleted) || server.Running) return;
                 ready = null;
-                RefreshDisplay();
                 apply.Text = "Запустить сервер";
                 status.Text = "Сервер остановлен. Нажмите «Запустить сервер».";
             });
         };
-        RefreshDisplay();
         Shown += async delegate { await StartServer(); };
     }
 
@@ -119,7 +103,7 @@ internal sealed class Launcher : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var settings = new TableLayoutPanel {
-            ColumnCount = 1, RowCount = 3, Dock = DockStyle.Fill, AutoSize = true,
+            ColumnCount = 1, RowCount = 2, Dock = DockStyle.Fill, AutoSize = true,
             Padding = new Padding(12, 8, 12, 8), Margin = Padding.Empty, BackColor = Color.White,
         };
         settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -135,20 +119,8 @@ internal sealed class Launcher : Form
         connection.Controls.Add(apply, 2, 1);
         settings.Controls.Add(connection, 0, 0);
 
-        var links = new TableLayoutPanel { ColumnCount = 4, RowCount = 2, Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
-        links.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
-        links.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70));
-        links.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
-        links.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 92));
-        links.Controls.Add(FieldLabel("Дисплей"), 0, 0);
-        links.Controls.Add(FieldLabel("Ссылка для браузера"), 1, 0);
-        links.Controls.Add(displays, 0, 1);
-        links.Controls.Add(displayUrl, 1, 1);
-        links.Controls.Add(copy, 2, 1);
-        links.Controls.Add(open, 3, 1);
-        settings.Controls.Add(links, 0, 1);
         status.Margin = new Padding(3, 5, 3, 0);
-        settings.Controls.Add(status, 0, 2);
+        settings.Controls.Add(status, 0, 1);
         layout.Controls.Add(settings, 0, 0);
         web.Margin = Padding.Empty;
         layout.Controls.Add(web, 0, 1);
@@ -165,14 +137,14 @@ internal sealed class Launcher : Form
         return new ComboBox { AccessibleName = label, Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
     }
 
-    private static Button ActionButton(string text, bool primary)
+    private static Button ActionButton(string text)
     {
         var button = new Button {
             Text = text, Dock = DockStyle.Fill, MinimumSize = new Size(0, 32),
             FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false, Cursor = Cursors.Hand,
-            BackColor = primary ? Teal : Paper, ForeColor = primary ? Color.White : Ink,
+            BackColor = Teal, ForeColor = Color.White,
         };
-        button.FlatAppearance.BorderColor = primary ? Teal : Color.FromArgb(200, 220, 226);
+        button.FlatAppearance.BorderColor = Teal;
         return button;
     }
 
@@ -275,12 +247,10 @@ internal sealed class Launcher : Form
     {
         string address = SelectedAddress;
         int selectedPort = (int)port.Value;
-        string currentDisplay = (displays.SelectedItem as DisplayInfo ?? new DisplayInfo()).id;
         addresses.Enabled = port.Enabled = apply.Enabled = false;
         status.ForeColor = Ink;
         status.Text = "Запускаем сервер…";
         ready = null;
-        RefreshDisplay();
         Exception failure = null;
         try {
             if (!prepared) {
@@ -299,10 +269,6 @@ internal sealed class Launcher : Form
                 view.AddWebResourceRequestedFilter(filter + "/*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
             }
             view.Navigate(ready.local + panelPath);
-            displays.Items.Clear();
-            displays.Items.AddRange(ready.displays);
-            if (displays.Items.Count != 0) displays.SelectedItem = ready.displays.FirstOrDefault(item => item.id == currentDisplay) ?? ready.displays[0];
-            RefreshDisplay();
             apply.Text = "Перезапустить сервер";
             status.Text = "Сервер работает   " + address + ":" + selectedPort;
             try { SavePreferences(address, selectedPort); }
@@ -312,25 +278,11 @@ internal sealed class Launcher : Form
         if (failure != null) {
             await Task.Run((Action)server.Stop);
             ready = null;
-            RefreshDisplay();
             apply.Text = "Запустить сервер";
             status.ForeColor = Color.FromArgb(161, 46, 33);
             status.Text = failure is WebView2RuntimeNotFoundException ? "Для встроенного пульта нужен Microsoft Edge WebView2 Runtime." : failure.Message;
         }
         if (!exiting) addresses.Enabled = port.Enabled = apply.Enabled = true;
-    }
-
-    private void RefreshDisplay()
-    {
-        var display = displays.SelectedItem as DisplayInfo;
-        displayUrl.Text = ready == null || display == null ? "" : ready.display + "/display/" + display.id;
-        displays.Enabled = ready != null && displays.Items.Count != 0;
-        copy.Enabled = open.Enabled = trayDisplay.Enabled = displayUrl.Text.Length != 0;
-    }
-
-    private void OpenDisplay()
-    {
-        if (displayUrl.Text.Length != 0) OpenInBrowser(displayUrl.Text);
     }
 
     private void OpenInBrowser(string url)

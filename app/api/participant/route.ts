@@ -1,18 +1,35 @@
+import {forwardMedia} from '@/lib/participant/forward-media';
 import {AGGLOMERATIONS} from '@/lib/participant/agglomerations';
 import {ticketSVG,deliverTicket,deliverUserTickets} from '@/lib/participant/ticket-mail';
 import {mailConfigured,mailCodeSecret,sendMail} from '@/lib/mail/transport';
 import {codeMail} from '@/lib/mail/templates';
+import {recordOperation} from '@/lib/observability.mjs';
 import {expiredSupportCookie} from '@/lib/support/cookie';
 import {settings,db,hash,token,fail,identity,sameOrigin,account,accountWithReward,issue,queueMail,lotteryConfig,responseError} from '@/lib/participant/server';
 import {deleteMedia, participantFileLimit, putMedia, readUploadForm} from '@/lib/participant/media';
+import {forwardBroadcast} from '@/lib/broadcast/forward';
+import {saveLegacyMessage} from '@/lib/broadcast/legacy';
+import {forwardParticipation} from '@/lib/participant/forward';
+import {isParticipationAction,isParticipationRead} from '@/lib/participant/service-contract';
 export const dynamic='force-dynamic';
 const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const cookie=(t:string,max=2592000)=>`invitro_session=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${max}`;
 const ok=(v:unknown,h:Record<string,string>={})=>Response.json(v,{headers:{'Cache-Control':'no-store',...h}});
 const codeResendSeconds = 60;
-export async function GET(req:Request){try{const user=await identity(req),params=new URL(req.url).searchParams,id=params.get('media');if(params.has('ticket')){const t=await db().prepare('SELECT id,kind FROM tickets WHERE id=? AND user=?').bind(Number(params.get('ticket')),user).first<{id:number,kind:string}>();if(!t)throw fail('Билет не найден.',404);const a=await account(user);return new Response(ticketSVG(t.id,a.name,t.kind==='activity',false),{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Content-Disposition':`attachment; filename=INVITRO-ticket-${t.id}.svg`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}if(!id)return ok(await accountWithReward(user));const m=await db().prepare('SELECT key,type FROM media WHERE id=? AND user=?').bind(id,user).first<{key:string,type:string}>();if(!m)throw fail('Файл не найден.',404);const o=await settings().MEDIA.get(m.key);if(!o)throw fail('Файл недоступен.',404);return new Response(o.body,{headers:{'Content-Type':m.type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}catch(e){return responseError(e)}}
-export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=settings(),now=Date.now();
+export async function GET(req:Request){try{
+ const url=new URL(req.url);
+ if(!isParticipationRead(url)){
+  const media=await forwardMedia(req,'/participant',url.searchParams.get('media')!);
+  if(media)return media;
+ }else{
+  const forwarded=await forwardParticipation(req);if(forwarded)return forwarded;
+ }
+ const user=await identity(req),params=url.searchParams,id=params.get('media');if(params.has('ticket')){const t=await db().prepare('SELECT id,kind FROM tickets WHERE id=? AND user=?').bind(Number(params.get('ticket')),user).first<{id:number,kind:string}>();if(!t)throw fail('Билет не найден.',404);const a=await account(user);return new Response(ticketSVG(t.id,a.name,t.kind==='activity',false),{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Content-Disposition':`attachment; filename=INVITRO-ticket-${t.id}.svg`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}if(!id)return ok(await accountWithReward(user));const m=await db().prepare('SELECT key,type FROM media WHERE id=? AND user=?').bind(id,user).first<{key:string,type:string}>();if(!m)throw fail('Файл не найден.',404);const o=await settings().MEDIA.get(m.key);if(!o)throw fail('Файл недоступен.',404);return new Response(o.body,{headers:{'Content-Type':m.type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}catch(e){return responseError(e)}}
+export async function POST(req:Request){try{sameOrigin(req);
  if(req.headers.get('content-type')?.includes('multipart/form-data')){
+  const media=await forwardMedia(req,'/participant');
+  if(media)return media;
+  const d=db(),now=Date.now();
   const user=await identity(req);
   const f=await readUploadForm(req, participantFileLimit, 'Максимальный размер файла — 25 МиБ.');
   const file=f.get('file'),kind=String(f.get('kind')||'attachment');
@@ -22,6 +39,20 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
   const id=crypto.randomUUID(),key=`participants/${user}/${id}`;await putMedia(key, file, type, user);try{await d.prepare('INSERT INTO media(id,user,key,name,type,kind,size,consent,created) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,user,key,file.name.slice(0,150),type,kind,file.size,1,now).run()}catch(e){await deleteMedia(key);throw e}return ok({id,name:file.name,type,kind,size:file.size});
  }
  const b=await req.json() as Record<string,any>,action=b.action;
+ if(action==='deleteMedia'){
+  const media=await forwardMedia(req,'/remove',String(b.id));
+  if(media){
+   if(media.status!==204)return media;
+   const profile=await forwardParticipation(req,{action:'mediaAccount'});
+   return profile??ok(await account(await identity(req)));
+  }
+ }
+ if(action==='contact'||action==='message'){
+  const forwarded=await forwardBroadcast(req,'/api/participant',b);
+  return forwarded??await saveLegacyMessage(req,b);
+ }
+ if(isParticipationAction(action)){const forwarded=await forwardParticipation(req,b);if(forwarded)return forwarded;}
+ const d=db(),cfg=settings(),now=Date.now();
  if(action==='code'){
   if(b.personalDataConsent!==true)throw fail('Подтвердите согласие на обработку персональных данных.');
   const email=String(b.email||'').trim().toLowerCase();if(!emailPattern.test(email)||email.length>254)throw fail('Проверьте адрес электронной почты.');
@@ -39,7 +70,9 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
   }
   try {
    await sendMail(cfg,codeMail(email,code));
+   recordOperation('otp_mail','accepted');
   } catch {
+   recordOperation('otp_mail','failed');
    await d.prepare('DELETE FROM codes WHERE email=? AND hash=?').bind(email,digest).run();
    throw fail('Не удалось отправить письмо. Попробуйте позже.',503);
   }
@@ -70,9 +103,8 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
   return ok(await accountWithReward(session.user),{'Set-Cookie':cookie(t)});
  }
  const user=await identity(req);
- if(action==='contact'){
-  const email=String(b.email||'').trim().toLowerCase(),body=String(b.body||'').trim(),recipient=String(b.recipient||'Техническая поддержка').slice(0,150);if(!emailPattern.test(email)||body.length<5||body.length>2000)throw fail('Укажите почту для ответа и вопрос от 5 до 2000 символов.');const saved=await d.prepare("INSERT INTO messages(id,user,kind,recipient,body,created) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM messages WHERE user=? AND kind='support' AND created>?)<5 RETURNING id").bind(crypto.randomUUID(),user,'support',recipient+' / '+email,body,now,user,now-3600000).first();if(!saved)throw fail('Слишком много обращений. Попробуйте позже.',429);return ok({saved:true});
- }
+
+ if(action==='mediaAccount')return ok(await account(user));
  if(action==='logout'){const raw=req.headers.get('cookie')?.match(/(?:^|; )invitro_session=([^;]+)/)?.[1]||'';await d.prepare('DELETE FROM sessions WHERE hash=?').bind(await hash(raw)).run();const response=ok({ok:true},{'Set-Cookie':cookie('',0)});response.headers.append('Set-Cookie',expiredSupportCookie);return response}
  if(action==='profile'){
   const first=String(b.first||'').trim(),last=String(b.last||'').trim(),agglomeration=String(b.agglomeration||'');if(first.length<2||last.length<2||[first,last].some(s=>s.length>100)||!AGGLOMERATIONS.includes(agglomeration as any)||!b.consent)throw fail('Укажите агломерацию, фамилию, имя и согласие на участие.');
@@ -80,7 +112,13 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
   const session=await hash(req.headers.get('cookie')?.match(/(?:^|; )invitro_session=([^;]+)/)?.[1]||'');
   await d.batch([d.prepare('UPDATE participants SET first=?,last=?,agglomeration=? WHERE id=? AND EXISTS (SELECT 1 FROM sessions WHERE user=? AND hash=? AND expires>?)').bind(first,last,agglomeration,user,user,session,now),issue(user,'registration'),issue(user,'activity'),queueMail(user)]);const a=await account(user);if(!a.tickets.length)throw fail('Регистрация закрыта или достигнут лимит участников. Билет пока не выдан.',409);await deliverUserTickets(user);return ok(a);
  }
- if(action==='heartbeat'){await d.prepare('UPDATE participants SET seconds=seconds+CASE WHEN heartbeat>? AND heartbeat<=? THEN MIN(30,CAST((?-heartbeat)/1000 AS INTEGER)) ELSE 0 END,heartbeat=? WHERE id=? AND heartbeat<=?').bind(now-65000,now-25000,now,now,user,now-25000).run();return ok(await account(user))}
+ if(action==='heartbeat'){
+  await d.prepare(`UPDATE participants SET seconds=seconds+CASE WHEN heartbeat>? AND heartbeat<=?
+    THEN CASE WHEN ?-heartbeat>=30000 THEN 30 ELSE CAST((?-heartbeat)/1000 AS INTEGER) END
+    ELSE 0 END,heartbeat=? WHERE id=? AND heartbeat<=?`)
+   .bind(now-65000,now-25000,now,now,now,user,now-25000).run();
+  return ok(await account(user));
+ }
  if(action==='challenge'){if(!['yak','pelsh'].includes(b.game))throw fail('Студия не найдена.');await d.prepare('INSERT INTO challenges(id,user,game,created) VALUES(?,?,?,?) ON CONFLICT(user,game) DO UPDATE SET created=excluded.created,attempts=0').bind(crypto.randomUUID(),user,b.game,now).run();return ok({ready:true})}
  if(action==='answer')throw fail('Откройте обновлённую игру на главной странице.',409);
  if(action==='reward'){
@@ -88,10 +126,6 @@ export async function POST(req:Request){try{sameOrigin(req);const d=db(),cfg=set
  }
  if(action==='emailTicket'){const id=Number(b.id);if(!await d.prepare('SELECT id,kind FROM tickets WHERE id=? AND user=?').bind(id,user).first())throw fail('Билет не найден.',404);await queueMail(user).run();const row=await d.prepare("UPDATE ticket_mail SET state='pending',generation=generation+1 WHERE ticket=? AND attempted<? AND state<>'sending' RETURNING ticket").bind(id,now-60000).first();if(!row)throw fail('Повторная отправка доступна через минуту.',429);return ok({delivery:await deliverTicket(id)})}
  if(action==='deleteMedia'){const m=await d.prepare('SELECT key FROM media WHERE id=? AND user=?').bind(String(b.id),user).first<{key:string}>();if(m){await deleteMedia(m.key);await d.prepare('DELETE FROM media WHERE id=? AND user=?').bind(String(b.id),user).run()}return ok(await account(user))}
- if(action==='message'){
-  const body=String(b.body||'').trim(),recipient=String(b.recipient||'').trim(),kind=String(b.kind||'greeting');if(!['greeting','support','organizers'].includes(kind)||body.length>2000||recipient.length>150||(!body&&!b.mediaId))throw fail('Добавьте текст или запись.');
-  if(b.mediaId&&!await d.prepare('SELECT id FROM media WHERE id=? AND user=?').bind(String(b.mediaId),user).first())throw fail('Вложение недоступно.');const n=await d.prepare('SELECT COUNT(*) AS n FROM messages WHERE user=? AND created>?').bind(user,now-3600000).first<{n:number}>();if((n?.n||0)>=10)throw fail('Можно отправить до 10 сообщений в час.',429);
-  await d.prepare('INSERT INTO messages(id,user,kind,recipient,body,media_id,created) VALUES(?,?,?,?,?,?,?)').bind(crypto.randomUUID(),user,kind,recipient,body,b.mediaId||null,now).run();return ok({saved:true});
- }
+
  throw fail('Неизвестное действие.');
  }catch(e){return responseError(e)}}

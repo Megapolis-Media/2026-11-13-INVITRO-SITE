@@ -7,19 +7,11 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
-internal sealed class DisplayInfo
-{
-    public string id { get; set; }
-    public string title { get; set; }
-    public override string ToString() { return title; }
-}
-
 internal sealed class ServerReady
 {
     public string local { get; set; }
     public string display { get; set; }
     public string key { get; set; }
-    public DisplayInfo[] displays { get; set; }
 }
 
 internal sealed class ServerProcess : IDisposable

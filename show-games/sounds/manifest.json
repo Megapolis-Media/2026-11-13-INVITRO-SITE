@@ -1,0 +1,223 @@
+{
+  "generator": "Earshot 1.0.0",
+  "generatorLicense": "MIT",
+  "source": "https://github.com/Leonxlnx/earshot",
+  "encoding": "Ogg Opus, mono, 48 kHz, variable 64 kbps target",
+  "sounds": [
+    {
+      "file": "grid-open.ogg",
+      "durationSeconds": 0.66,
+      "peakDbfs": -7.2,
+      "mixGainDb": -8.0,
+      "layers": [
+        {
+          "design": "send/swoosh",
+          "seed": 1821,
+          "onsetMs": 0,
+          "gainDb": -6,
+          "dur": 0.32,
+          "lufs": -23
+        },
+        {
+          "design": "toggle/key_down",
+          "seed": 1822,
+          "onsetMs": 68,
+          "gainDb": 0,
+          "lufs": -22
+        },
+        {
+          "design": "success/done",
+          "seed": 1824,
+          "onsetMs": 145,
+          "gainDb": -8,
+          "pitch": "D5",
+          "voice": "kalimba",
+          "dur": 0.68,
+          "lufs": -22
+        }
+      ]
+    },
+    {
+      "file": "grid-reset.ogg",
+      "durationSeconds": 0.5,
+      "peakDbfs": -8.0,
+      "mixGainDb": -9.0,
+      "layers": [
+        {
+          "design": "send/swoosh",
+          "seed": 1821,
+          "onsetMs": 0,
+          "gainDb": -9,
+          "dur": 0.32,
+          "lufs": -23,
+          "reverse": true
+        },
+        {
+          "design": "toggle/key_up",
+          "seed": 1823,
+          "onsetMs": 118,
+          "gainDb": 0,
+          "lufs": -23
+        },
+        {
+          "design": "toggle/key_up",
+          "seed": 1823,
+          "onsetMs": 225,
+          "gainDb": -6,
+          "lufs": -23
+        }
+      ]
+    },
+    {
+      "file": "poll-question.ogg",
+      "durationSeconds": 0.92,
+      "peakDbfs": -9.0,
+      "mixGainDb": 0.1,
+      "layers": [
+        {
+          "design": "toggle/key_down",
+          "seed": 1822,
+          "onsetMs": 0,
+          "gainDb": -10,
+          "lufs": -22
+        },
+        {
+          "design": "toggle/key_down",
+          "seed": 1822,
+          "onsetMs": 64,
+          "gainDb": -13,
+          "lufs": -22
+        },
+        {
+          "design": "success/rise",
+          "seed": 1826,
+          "onsetMs": 86,
+          "gainDb": 0,
+          "pitch": "A4",
+          "voice": "marimba",
+          "dur": 0.75,
+          "lufs": -22
+        }
+      ]
+    },
+    {
+      "file": "poll-correct.ogg",
+      "durationSeconds": 0.96,
+      "peakDbfs": -6.1,
+      "mixGainDb": 2.6,
+      "layers": [
+        {
+          "design": "toggle/key_down",
+          "seed": 1822,
+          "onsetMs": 0,
+          "gainDb": -11,
+          "lufs": -22
+        },
+        {
+          "design": "send/swoosh",
+          "seed": 1821,
+          "onsetMs": 0,
+          "gainDb": -15,
+          "dur": 0.32,
+          "lufs": -23
+        },
+        {
+          "design": "success/fifth",
+          "seed": 1827,
+          "onsetMs": 76,
+          "gainDb": 0,
+          "pitch": "G5",
+          "voice": "marimba",
+          "dur": 0.83,
+          "lufs": -19
+        }
+      ]
+    },
+    {
+      "file": "poll-wrong.ogg",
+      "durationSeconds": 0.55,
+      "peakDbfs": -6.9,
+      "mixGainDb": -5.8,
+      "layers": [
+        {
+          "design": "thump/soft",
+          "seed": 1829,
+          "onsetMs": 0,
+          "gainDb": 0,
+          "lufs": -23
+        },
+        {
+          "design": "buzzer/deny",
+          "seed": 1828,
+          "onsetMs": 42,
+          "gainDb": -1,
+          "lufs": -21
+        },
+        {
+          "design": "toggle/key_up",
+          "seed": 1823,
+          "onsetMs": 321,
+          "gainDb": -10,
+          "lufs": -23
+        }
+      ]
+    },
+    {
+      "file": "studio-in.ogg",
+      "durationSeconds": 0.49,
+      "peakDbfs": -10.0,
+      "mixGainDb": -10.0,
+      "layers": [
+        {
+          "design": "send/swoosh",
+          "seed": 1821,
+          "onsetMs": 0,
+          "gainDb": 0,
+          "dur": 0.32,
+          "lufs": -23
+        },
+        {
+          "design": "toggle/key_up",
+          "seed": 1823,
+          "onsetMs": 119,
+          "gainDb": -6,
+          "lufs": -23
+        },
+        {
+          "design": "success/done",
+          "seed": 1824,
+          "onsetMs": 143,
+          "gainDb": -13,
+          "pitch": "D5",
+          "voice": "kalimba",
+          "dur": 0.68,
+          "lufs": -22
+        }
+      ]
+    },
+    {
+      "file": "studio-out.ogg",
+      "durationSeconds": 0.41,
+      "peakDbfs": -11.1,
+      "mixGainDb": -8.1,
+      "layers": [
+        {
+          "design": "toggle/key_up",
+          "seed": 1823,
+          "onsetMs": 0,
+          "gainDb": -4,
+          "lufs": -23
+        },
+        {
+          "design": "send/swoosh",
+          "seed": 1821,
+          "onsetMs": 50,
+          "gainDb": -3,
+          "dur": 0.32,
+          "lufs": -23,
+          "reverse": true
+        }
+      ]
+    }
+  ]
+}

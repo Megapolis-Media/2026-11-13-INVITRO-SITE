@@ -1,0 +1,124 @@
+name: invitro-stack-rehearsal
+
+x-service: &service
+  read_only: true
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  web:
+    <<: *service
+    build: {context: ../.., dockerfile: services/web/Dockerfile}
+    env_file: ../../work/stack-fixture/web.env
+    ports: ["127.0.0.1:18480:8080"]
+    networks: [ingress, api]
+
+  public-read:
+    <<: *service
+    build: {context: ../.., dockerfile: services/public-read/Dockerfile}
+    env_file: ../../work/stack-fixture/public-read.env
+    networks: [api, store]
+
+  identity:
+    <<: *service
+    build: {context: ../.., dockerfile: services/identity/Dockerfile}
+    env_file: ../../work/stack-fixture/identity.env
+    networks: [profiles, store]
+
+  participation:
+    <<: *service
+    build: {context: ../.., dockerfile: services/participation/Dockerfile}
+    env_file: ../../work/stack-fixture/participation.env
+    networks: [api, store, delivery]
+
+  broadcast:
+    <<: *service
+    build: {context: ../.., dockerfile: services/broadcast/Dockerfile}
+    env_file: ../../work/stack-fixture/broadcast.env
+    networks: [api, store, profiles, delivery]
+
+  event:
+    <<: *service
+    build: {context: ../.., dockerfile: services/event/Dockerfile}
+    env_file: ../../work/stack-fixture/event.env
+    networks: [api, store]
+
+  media:
+    <<: *service
+    build: {context: ../.., dockerfile: services/media/Dockerfile}
+    env_file: ../../work/stack-fixture/media.env
+    networks: [api, store, profiles]
+
+  support:
+    <<: *service
+    build: {context: ../.., dockerfile: services/support/Dockerfile}
+    env_file: ../../work/stack-fixture/support.env
+    networks: [api, store, profiles]
+
+  mail:
+    <<: *service
+    build: {context: ../.., dockerfile: services/mail/Dockerfile}
+    environment:
+      INVITRO_MAIL_MODE: sink
+    secrets: [invitro_mail_token, invitro_metrics_token]
+    networks: [delivery]
+
+  postgres:
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    env_file: ../../work/stack-fixture/postgres.env
+    volumes:
+      - ../../tests/participation/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ./public-read.sql:/docker-entrypoint-initdb.d/11-public-read.sql:ro
+      - ./identity.sql:/docker-entrypoint-initdb.d/12-identity.sql:ro
+      - ./participation.sql:/docker-entrypoint-initdb.d/13-participation.sql:ro
+      - ./broadcast.sql:/docker-entrypoint-initdb.d/14-broadcast.sql:ro
+      - ./event.sql:/docker-entrypoint-initdb.d/15-event.sql:ro
+      - ./media.sql:/docker-entrypoint-initdb.d/16-media.sql:ro
+      - ./support.sql:/docker-entrypoint-initdb.d/17-support.sql:ro
+      - ../../work/stack-fixture/roles.sql:/docker-entrypoint-initdb.d/20-roles.sql:ro
+    tmpfs: [/var/lib/postgresql/data]
+    networks: [store]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "test_owner", "-d", "postgres"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  mail-capture:
+    image: node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+    user: node
+    read_only: true
+    command: ["node", "/rehearsal-mail.mjs"]
+    volumes:
+      - ../../tests/participation/rehearsal-mail.mjs:/rehearsal-mail.mjs:ro
+    environment:
+      TEST_RELAY: "1"
+    secrets: [invitro_mail_token]
+    networks: [delivery]
+
+  support-fixture:
+    image: node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+    user: node
+    read_only: true
+    command: ["node", "/tests/stack/mock-support.mjs"]
+    volumes:
+      - ../../tests/stack/mock-support.mjs:/tests/stack/mock-support.mjs:ro
+      - ../../tests/support/mock.mjs:/tests/support/mock.mjs:ro
+      - ../../tests/services/local-postgres.mjs:/tests/services/local-postgres.mjs:ro
+    env_file: ../../work/stack-fixture/mock.env
+    network_mode: service:support
+
+networks:
+  ingress: {}
+  api: {internal: true}
+  profiles: {internal: true}
+  delivery: {internal: true}
+  store: {internal: true}
+
+secrets:
+  invitro_mail_token:
+    file: ../../work/stack-fixture/mail.token
+  invitro_metrics_token:
+    file: ../../work/stack-fixture/metrics.token

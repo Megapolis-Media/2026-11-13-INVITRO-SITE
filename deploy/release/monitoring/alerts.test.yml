@@ -1,0 +1,18 @@
+rule_files: [alerts.yml]
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'invitro_operations_total{job="invitro-services",site="invitrotv",environment="production",node="websites-194-58-111-62",service="broadcast",operation="postcard_mail",outcome="failed"}'
+        values: '0 0 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: InvitroMailFailure
+        exp_alerts:
+          - exp_labels: {service: broadcast, operation: postcard_mail, severity: warning, site: invitrotv, environment: production, node: websites-194-58-111-62, project: websites}
+            exp_annotations: {summary: "Ошибка отправки postcard_mail"}
+      - eval_time: 4m
+        alertname: InvitroServicesAbsent
+        exp_alerts:
+          - exp_labels: {severity: critical, site: invitrotv, environment: production, node: websites-194-58-111-62, project: websites}
+            exp_annotations: {summary: "Пропали метрики одного или нескольких сервисов ИНВИТРО"}

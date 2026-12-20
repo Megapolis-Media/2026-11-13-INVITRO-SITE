@@ -24,6 +24,11 @@ export function displayFeed(id, render) {
   } else subscribe(`/${id}/events`, render);
 }
 
+export function setDisplayVisibility(placement, visible) {
+  placement.dataset.visible = String(visible);
+  placement.setAttribute('aria-hidden', String(!visible));
+}
+
 export async function sendCommand(id, command) {
   const response = await fetch(`/${id}/action`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command),

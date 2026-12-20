@@ -1,0 +1,42 @@
+name: Test INVITRO services
+
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: invitro-stack-dev
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    if: github.repository == 'Megapolis-Media/2026-11-13-INVITRO-SITE'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      COMPOSE_FILE: deploy/microservices/compose.stack.yaml
+      COMPOSE_PROJECT_NAME: invitro-stack-rehearsal
+      INVITRO_TEST_STACK: compose
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: bash tests/release/checkout.sh
+      - run: node tests/stack/prepare.mjs
+      - run: python3 -B tests/release/test_cutover.py
+      - run: bash tests/release/monitoring.sh
+      - run: docker compose config --quiet
+      - run: docker compose --parallel 3 build
+      - run: docker compose up --wait --wait-timeout 120 --no-build
+      - run: node --test tests/stack/scenarios.mjs
+      - run: python3 -B tests/release/rehearse.py
+      - if: failure()
+        run: docker compose ps -a
+      - if: always() && hashFiles('work/stack-fixture/test.json') != ''
+        run: docker compose down

@@ -1,36 +1,36 @@
 import { connect, element, numbers, showMessage } from './shared.js';
+import { createImageEditor } from './image-editor.js';
 import { sendCommand } from '/broadcast.js';
 
-const board = document.querySelector('#board');
-const counter = document.querySelector('#counter');
-const connection = document.querySelector('#connection');
-const actionError = document.querySelector('#action-error');
-const playMode = document.querySelector('#play-mode');
-const editMode = document.querySelector('#edit-mode');
-const editHint = document.querySelector('#edit-hint');
-const reset = document.querySelector('#reset');
-const resetDialog = document.querySelector('#reset-dialog');
-const cardDialog = document.querySelector('#card-dialog');
-const picture = document.querySelector('#image');
-const preview = document.querySelector('#preview');
-const text = document.querySelector('#text');
-const editError = document.querySelector('#edit-error');
-const save = document.querySelector('#save');
-const cancelEdit = document.querySelector('#cancel-edit');
-const sideSelect = document.querySelector('#side');
-const visibility = document.querySelector('#visibility');
+const get = id => document.getElementById('grid-' + id);
+const board = get('board');
+const counter = get('counter');
+const connection = get('connection');
+const actionError = get('action-error');
+const playMode = get('play-mode');
+const editMode = get('edit-mode');
+const editHint = get('edit-hint');
+const reset = get('reset');
+const resetDialog = get('reset-dialog');
+const cardDialog = get('card-dialog');
+const imageEditor = createImageEditor(get('image-editor'), document.querySelector('#grid .game-preview iframe'), render);
+const text = get('text');
+const slot = get('slot');
+const editError = get('edit-error');
+const save = get('save');
+const cancelEdit = get('cancel-edit');
+const sideSelect = get('side');
 let cards = [];
 let side = 'right';
-let visible = true;
 let connected = false;
 let editing = false;
 let busy = false;
 let selectedCard;
-let previewUrl;
 
 const tiles = numbers.map(id => {
   const tile = element('button', 'desk-tile');
   tile.type = 'button';
+  tile.dataset.slot = id;
   tile.append(element('strong', 'desk-number', id), element('span', 'desk-label'));
   tile.setAttribute('aria-disabled', 'true');
   tile.addEventListener('click', () => {
@@ -46,11 +46,14 @@ function render() {
   const opened = cards.filter(card => card.open).length;
   counter.textContent = `Открыто ${opened} из ${numbers.length}`;
   reset.disabled = !connected || !opened || busy;
-  save.disabled = !connected || busy || cards[selectedCard?.id - 1]?.open === true;
+  const sourceCard = cards[selectedCard?.id - 1];
+  const targetCard = cards[Number(slot.value) - 1];
+  for (const option of slot.options) option.disabled = Boolean(cards[Number(option.value) - 1]?.open);
+  save.disabled = !connected || busy || imageEditor.loading || !sourceCard || sourceCard.open || !targetCard || targetCard.open;
+  slot.disabled = busy || !connected;
   cancelEdit.disabled = busy;
-  sideSelect.disabled = visibility.disabled = !connected || busy;
+  sideSelect.disabled = !connected || busy;
   sideSelect.value = side;
-  visibility.textContent = visible ? 'Скрыть оверлей' : 'Показать оверлей';
   connection.textContent = connected ? 'Пульт подключён' : 'Подключение к игре…';
   connection.dataset.online = String(connected);
   for (const [index, tile] of tiles.entries()) {
@@ -91,36 +94,25 @@ function setMode(value) {
 
 function editCard(card) {
   selectedCard = card;
-  document.querySelector('#card-title').textContent = `Карточка ${card.id}`;
+  get('card-title').textContent = `Карточка ${card.id}`;
   text.value = card.text;
-  picture.value = '';
-  preview.src = card.image;
+  slot.replaceChildren(...cards.map(({ id }) => {
+    const option = element('option', '', String(id));
+    option.value = id;
+    return option;
+  }));
+  slot.value = card.id;
+  imageEditor.reset(card.image, card.id, card.framing);
   showMessage(editError, '');
   render();
   cardDialog.showModal();
-  text.focus();
-}
-
-async function resizeImage(file) {
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Выберите PNG, JPEG или WebP.');
-  if (file.size > 20 * 1024 * 1024) throw new Error('Выберите файл размером до 20 МБ.');
-  const bitmap = await createImageBitmap(file).catch(() => { throw new Error('Не удалось открыть выбранное изображение.'); });
-  try {
-    const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/webp', 0.88);
-  } finally {
-    bitmap.close();
-  }
+  slot.focus();
 }
 
 playMode.addEventListener('click', () => setMode(false));
 editMode.addEventListener('click', () => setMode(true));
+slot.addEventListener('change', () => imageEditor.setSlot(Number(slot.value)));
 sideSelect.addEventListener('change', () => void command({ action: 'side', side: sideSelect.value }));
-visibility.addEventListener('click', () => void command({ action: 'visibility', visible: !visible }));
 reset.addEventListener('click', () => {
   resetDialog.returnValue = '';
   resetDialog.showModal();
@@ -131,36 +123,27 @@ resetDialog.addEventListener('close', () => {
 cancelEdit.addEventListener('click', () => cardDialog.close());
 cardDialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
 cardDialog.addEventListener('close', () => {
-  URL.revokeObjectURL(previewUrl);
-  previewUrl = undefined;
+  if (!cardDialog.open) imageEditor.reset();
 });
-picture.addEventListener('change', () => {
-  URL.revokeObjectURL(previewUrl);
-  previewUrl = picture.files[0] ? URL.createObjectURL(picture.files[0]) : undefined;
-  preview.src = previewUrl ?? selectedCard.image;
-});
-document.querySelector('#card-form').addEventListener('submit', async event => {
+get('card-form').addEventListener('submit', async event => {
   event.preventDefault();
-  if (busy || !connected) return;
-  const payload = { action: 'edit', id: selectedCard.id, text: text.value.trim() };
-  if (picture.files[0]) {
-    busy = true;
-    render();
-    try {
-      payload.image = await resizeImage(picture.files[0]);
-    } catch (error) {
-      showMessage(editError, error.message);
-      return;
-    } finally {
-      busy = false;
-      render();
-    }
+  if (save.disabled) return;
+  const payload = {
+    action: 'edit', id: selectedCard.id, targetId: Number(slot.value), text: text.value.trim(),
+    framing: imageEditor.framing,
+  };
+  try {
+    const image = imageEditor.imageForSave();
+    if (image) payload.image = image;
+  } catch (error) {
+    showMessage(editError, error.message);
+    return;
   }
   if (await command(payload, editError)) cardDialog.close();
 });
 
 connect('moderator', state => {
-  ({ cards, side, visible } = state);
+  ({ cards, side } = state);
   connected = true;
   if (cardDialog.open && cards[selectedCard.id - 1].open) {
     showMessage(editError, 'Карточку уже открыли. Сбросьте поле, чтобы изменить её.');

@@ -15,17 +15,23 @@ globalThis.__testEnv=bindings;
 const compile=(src)=>ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 // The real application modules run together; only platform bindings and bundled assets are local fixtures.
 const entries = {
+ 'lib/participant/forward-media':'media-forward',
  'lib/participant/media':'participant-media','lib/event/studio-authorization':'studio-auth','lib/participant/server':'server','lib/participant/agglomerations':'regions','lib/participant/ticket-mail':'mail',
  'lib/mail/transport':'transport','lib/mail/templates':'templates','lib/mail/postcard':'postcard','lib/support/cookie':'support-cookie','app/api/admin/route':'admin',
  'app/api/control/reset-registration/route':'reset-registration','app/api/control/export/route':'registry','app/api/control/route':'control','lib/event/server':'event-server','lib/event/config':'event-config','lib/event/drawn-ticket':'drawn-ticket',
  'app/api/participant/route':'route','app/api/games/route':'games','lib/games/catalog':'bank',
+ 'lib/event/forward':'event-forward','lib/event/draw':'event-draw','lib/participant/draw':'ticket-draw',
+ 'lib/participant/forward':'participation-forward','lib/participant/service-contract':'participation-contract',
+ 'lib/participant/context':'participant-context',
+ 'lib/participant/session-profile':'session-profile','lib/observability.mjs':'observability',
  'lib/games/types':'game-types','lib/games/words':'words','lib/games/melodies':'melodies','lib/broadcast/catalog':'catalog',
+ 'lib/broadcast/forward':'broadcast-forward','lib/broadcast/submit':'broadcast-submit','lib/broadcast/legacy':'broadcast-legacy',
  'lib/broadcast/inbox':'inbox','app/api/studio/inbox':'studio-inbox',
  'lib/broadcast/server':'broadcast-server','app/api/messages/route':'messages','app/api/studio/route':'studio',
  'lib/ticket-standalone':'ticket','lib/ticket-art':'art'
 };
 for(const [source,target] of Object.entries(entries)){
- let js=compile(await fs.readFile(source+'.ts','utf8'));
+ let js=compile(await fs.readFile(source.endsWith('.mjs')?source:source+'.ts','utf8'));
  js=js.replace("import('nodemailer')", "import('./smtp.mjs')");
  js=js.replace(/from (['"])([^'"]+)\1/g,(match,quote,id)=>{
   if(id==='cloudflare:workers')return "from './env.mjs'";
@@ -57,6 +63,39 @@ const messagesRoute=await import(pathToFileURL(path.join(dir, 'messages.mjs')).h
 const {POST,GET}=await import(pathToFileURL(path.join(dir, 'route.mjs')).href);let session='',lastCode='',clock=Date.now();const actualNow=Date.now,actualFetch=globalThis.fetch;Date.now=()=>clock;globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');const code=JSON.parse(init.body).text.match(/код: (\d{6})/);if(code)lastCode=code[1];return new Response('{}',{status:200})};
 async function call(action,data={},cookie=session,origin='https://test.invalid'){const r=await POST(new Request('https://test.invalid/api/participant',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Cookie:cookie,'cf-connecting-ip':'test'},body:JSON.stringify({action,...data})}));return{status:r.status,value:await r.json(),cookie:r.headers.get('set-cookie')}}
 try{
+ const mailFetch=globalThis.fetch;
+ const serviceToken='a'.repeat(64), serviceCalls=[];
+ try{
+  Object.assign(bindings,{INVITRO_PARTICIPATION_URL:'http://participation:8093',INVITRO_PARTICIPATION_TOKEN:serviceToken});
+  globalThis.fetch=async(url,init)=>{
+   serviceCalls.push({url:String(url),headers:new Headers(init.headers),body:init.body});
+   const headers=new Headers();
+   headers.append('Set-Cookie','invitro_session=; Path=/');
+   headers.append('Set-Cookie','support_session=; Path=/');
+   return Response.json({ok:true},{headers});
+  };
+  const logout=new Request('https://test.invalid/api/participant',{method:'POST',
+   headers:{Origin:'https://test.invalid',Cookie:'invitro_session=fixture',Authorization:'Bearer browser-value'},
+   body:'{"action":"logout"}'});
+  const forwarded=await POST(logout);
+  assert.deepEqual(forwarded.headers.getSetCookie(),['invitro_session=; Path=/','support_session=; Path=/']);
+  assert.equal(serviceCalls[0].url,'http://participation:8093/api/participant');
+  assert.equal(serviceCalls[0].headers.get('Cookie'),'invitro_session=fixture');
+  assert.equal(serviceCalls[0].headers.get('X-Invitro-Service-Token'),serviceToken);
+  assert.equal(serviceCalls[0].headers.has('Authorization'),false);
+  assert.deepEqual(JSON.parse(serviceCalls[0].body),{action:'logout'});
+  assert.equal((await GET(new Request('https://test.invalid/api/participant?media=fixture'))).status,401);
+  assert.equal(serviceCalls.length,1,'Participant media stays in the web runtime');
+  await games.GET(new Request('https://test.invalid/api/games'));
+  assert.equal(serviceCalls[1].url,'http://participation:8093/api/games');
+  globalThis.fetch=async()=>{throw new Error('participation offline')};
+  const unavailable=await call('profile',{first:'Тест',last:'Участник',agglomeration:'Москва',consent:true});
+  assert.equal(unavailable.status,503,'An unavailable service must not fall through to the local handler');
+ }finally{
+  delete bindings.INVITRO_PARTICIPATION_URL;
+  delete bindings.INVITRO_PARTICIPATION_TOKEN;
+  globalThis.fetch=mailFetch;
+ }
  assert.equal((await call('code',{personalDataConsent:true,email:'person@personal.test'})).status,403,'Closed registration is explicit');
  sql.exec('INSERT INTO lottery_settings VALUES(1,1,13,0)');
  assert.equal((await call('code',{personalDataConsent:true,email:'person@personal.test'})).status,503,'Mail and an OTP secret are required');

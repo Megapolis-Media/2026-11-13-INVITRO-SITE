@@ -1,0 +1,28 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 5s
+  external_labels:
+    environment: production
+    project: websites
+    site: invitrotv
+    node: websites-194-58-111-62
+
+scrape_configs:
+  - job_name: invitro-host
+    static_configs:
+      - targets: ["127.0.0.1:9100"]
+        labels: {service: host, instance: websites-194-58-111-62}
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'node_(memory_(MemTotal|MemAvailable|SwapFree|SwapTotal)_bytes|load[0-9]+|cpu_seconds_total|vmstat_oom_kill|filesystem_(avail_bytes|size_bytes|files_free|files)|boot_time_seconds|disk_(reads_completed_total|writes_completed_total|io_time_seconds_total))'
+        action: keep
+      - source_labels: [mountpoint]
+        regex: '(/|/srv|/var|/var/lib/docker)?'
+        action: keep
+
+remote_write:
+  - url: https://45.139.78.65:19443/api/v1/write
+    authorization:
+      credentials_file: /run/monitor/remote-write-token
+    tls_config:
+      ca_file: /run/monitor/central-ca.crt

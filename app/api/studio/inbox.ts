@@ -23,7 +23,7 @@ const sources = {
 };
 const conditions: Record<string,string> = {
   all: 'TRUE', media: 'media IS NOT NULL', text: 'media IS NULL', dedication: "coalesce(body,'')<>''",
-  queued: "delivery='queued'", sending: "delivery='sending'", sent: "delivery='sent'",
+  queued: "delivery='queued'", sending: "delivery='sending'", sent: "delivery='sent'", undelivered: "delivery='undelivered'",
   support: "kind='support'", organizers: "kind='organizers'",
   image: "kind LIKE 'image/%'", audio: "kind LIKE 'audio/%'", video: "kind LIKE 'video/%'",
 };

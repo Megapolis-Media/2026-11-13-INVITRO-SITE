@@ -4,6 +4,7 @@
 !services/mail/package.json
 !services/mail/package-lock.json
 !services/mail/server.mjs
+!services/mail/receipts.mjs
 !lib
 !lib/observability.mjs
 !lib/mail

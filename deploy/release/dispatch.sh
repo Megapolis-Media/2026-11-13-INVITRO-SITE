@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install in place of deploy-master.sh only for the owner-approved migration.
+# Install only after reviewing the controller and pinning the approved tree.
 set -euo pipefail
 umask 077
 # Fetch the tree first. Git downloads file contents only for the server allowlist.
@@ -26,9 +26,15 @@ root=/srv/invitrotv-release
 sha=${1:-}
 [[ $# = 1 && $sha =~ ^[0-9a-f]{40}$ ]]
 repo=https://github.com/Megapolis-Media/2026-11-13-INVITRO-SITE.git
-[[ ! -e $root/services-active ]]
+if [[ -f $root/services-active ]]; then
+    exec 9>"$root/release.lock"
+    flock -n 9 || exit 1
+fi
 mkdir -p "$root/approved"
 dst="$root/approved/$sha"
 checkout_site "$repo" master "$sha" "$(cat "$root/approved-tree")" "$dst"
 cd "$dst"
+if [[ -f $root/services-active ]]; then
+    exec python3 -B deploy/release/update.py "$sha"
+fi
 exec python3 -B deploy/release/cutover.py "$sha"

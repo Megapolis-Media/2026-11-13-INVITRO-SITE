@@ -1,3 +1,4 @@
+import { followReceipts } from '../shared/receipts.mjs';
 import { config, serve } from '../shared/http.mjs';
 import * as participant from '../../app/api/participant/route.ts';
 import * as admin from '../../app/api/admin/route.ts';
@@ -40,6 +41,7 @@ if (drawToken) {
   } });
 }
 serve({
+  onPool: pool => { if (process.env.INVITRO_DELIVERY_REPORTS==='1') followReceipts('participation',pool,env); },
   service: 'participation', env, routes, scopedTokens,
   dbUrl: config('INVITRO_PARTICIPATION_DB_URL'), token: config('INVITRO_PARTICIPATION_TOKEN'),
   bind: process.env.INVITRO_PARTICIPATION_BIND, port: 8093,

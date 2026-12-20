@@ -16,6 +16,7 @@ type Message = {
   text: string;
   html?: string;
   idempotencyKey?: string;
+  attempted?: number;
   attachments?: { filename: string; content: string; contentType: string; cid?: string }[];
 };
 
@@ -45,15 +46,28 @@ export const registrationMailConfigured = (config: MailSettings) => Boolean(
   mailConfigured(config) && mailCodeSecret(config),
 );
 
-export async function sendMail(config: MailSettings, { idempotencyKey, attachments, ...message }: Message) {
+export class Undeliverable extends Error {}
+
+// Only permanent recipient failures. Authentication, sender policy, outages and
+// ambiguous timeouts must still be visible as operational failures.
+export function recipientRejected(error: unknown) {
+  const e = error as {command?: string; responseCode?: number; response?: string} | null;
+  return e?.command === 'RCPT TO' && [550,551,553].includes(e.responseCode ?? 0)
+    && /\b5\.1\.[1236]\b|\b5\.2\.1\b/i.test(e.response ?? '');
+}
+
+export async function sendMail(config: MailSettings, { idempotencyKey, attempted, attachments, ...message }: Message) {
   if (config.MAIL_SERVICE_URL) {
     const url = serviceUrl(config);
     if (!url) throw new Error('Mail service configuration is unavailable');
     const response = await fetch(url, {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(20_000),
       headers: { Authorization: `Bearer ${config.MAIL_SERVICE_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...message, idempotencyKey, attachments }),
+      body: JSON.stringify({ ...message, idempotencyKey, attempted, attachments }),
     });
+    if (response.status === 422 && response.headers.get('x-invitro-delivery') === 'undelivered') {
+      throw new Undeliverable();
+    }
     if (response.status !== 204) throw new Error('Mail service did not accept the message');
     return;
   }
@@ -91,12 +105,18 @@ export async function sendMail(config: MailSettings, { idempotencyKey, attachmen
     try {
       const result = await client.sendMail({
         ...message, from: selected.from,
-        headers: { 'X-UNISENDER-GO': '{"global_language":"ru","track_links":0,"track_read":0}' },
+        headers: { 'X-UNISENDER-GO': JSON.stringify({
+          global_language:'ru', track_links:0, track_read:0,
+          ...(attempted && idempotencyKey ? {global_metadata:{invitro_attempt:idempotencyKey+'@'+attempted}} : {}),
+        }) },
         messageId: idempotencyKey ? `<${idempotencyKey}@invitrotv.ru>` : undefined,
         attachments: attachments?.map(attachment => ({ ...attachment, encoding: 'base64' })),
       });
       if (!result.accepted.length || result.rejected.length) throw new Error('Mail recipient rejected');
       return;
+    } catch (error) {
+      if (recipientRejected(error)) throw new Undeliverable();
+      throw error;
     } finally {
       client.close();
     }

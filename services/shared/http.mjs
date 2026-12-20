@@ -28,7 +28,7 @@ async function jsonBody(request, requestLimit) {
   }
 }
 
-export function serve({ service, dbUrl, token, env, bind, port, routes, ready, accepts, requestLimit = 64 * 1024, scopedTokens = new Map(), uploads = new Set() }) {
+export function serve({ service, onPool, dbUrl, token, env, bind, port, routes, ready, accepts, requestLimit = 64 * 1024, scopedTokens = new Map(), uploads = new Set() }) {
   const origin = config('INVITRO_PUBLIC_ORIGIN');
   const publicOrigin = URL.parse(origin ?? '');
   if (!publicOrigin || !['https:', 'http:'].includes(publicOrigin.protocol) ||
@@ -139,6 +139,7 @@ export function serve({ service, dbUrl, token, env, bind, port, routes, ready, a
     }
   });
 
+  if (onPool) onPool(pool);
   server.listen(port, bind || '127.0.0.1');
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => server.close(async () => { await pool.end(); }));

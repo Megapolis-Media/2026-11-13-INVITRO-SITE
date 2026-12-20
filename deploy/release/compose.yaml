@@ -58,6 +58,8 @@ services:
     networks: [telemetry, store, profiles]
   participation:
     <<: *app
+    environment:
+      INVITRO_DELIVERY_REPORTS: ${INVITRO_DELIVERY_REPORTS:-0}
     image: invitro-participation:${REVISION:?missing release}
     build:
       context: ../..
@@ -70,6 +72,8 @@ services:
     networks: [telemetry, api, store, delivery]
   broadcast:
     <<: *app
+    environment:
+      INVITRO_DELIVERY_REPORTS: ${INVITRO_DELIVERY_REPORTS:-0}
     image: invitro-broadcast:${REVISION:?missing release}
     build:
       context: ../..
@@ -118,6 +122,8 @@ services:
     networks: [telemetry, api, profiles, store, support-egress]
   mail:
     <<: *app
+    environment:
+      INVITRO_DELIVERY_REPORTS: ${INVITRO_DELIVERY_REPORTS:-0}
     image: invitro-mail:${REVISION:?missing release}
     build:
       context: ../..

@@ -370,6 +370,38 @@ try{
  const admin=await import(pathToFileURL(path.join(dir, 'admin.mjs')).href);
  const authHeaders={Authorization:'Bearer test-editor'};
  const registry=await import(pathToFileURL(path.join(dir,'registry.mjs')).href);
+ const exportRound=(round,headers=authHeaders)=>registry.GET(new Request(
+  'https://test.invalid/api/control/export?round='+encodeURIComponent(round),{headers}));
+ assert.equal((await exportRound('7-428',{})).status,401);
+ assert.equal((await exportRound('7-408')).status,400);
+ assert.equal((await exportRound('')).status,400);
+ const response=await exportRound('07–428');
+ assert.equal(response.headers.get('Cache-Control'),'no-store');
+ const contacts=(await response.json()).rows;
+ assert.deepEqual(contacts.map(row=>row.number),roundResults.data.matches.map(row=>row.number));
+ assert.ok(roundResults.data.matches.every(row=>!('email' in row)));
+ const {prizeMatches}=await import('../lib/event/drawn-ticket.ts');
+ const {roundWorkbook}=await import('../lib/event/round-export.ts');
+ const X=await import('xlsx');
+ const groups=prizeMatches('7-428',roundResults.data.matches);
+ const file=await roundWorkbook('7-428',groups,contacts);
+ const sheet=X.read(await file.arrayBuffer()).Sheets['Розыгрыш 7-428'];
+ const winners=X.utils.sheet_to_json(sheet);
+ assert.equal(winners.length,contacts.length);
+ assert.equal(winners[0]['Билет'],'7-428');
+ assert.equal(winners[0]['Приз'],'Главный приз');
+ assert.equal(winners.find(row=>row['Билет']==='8-428')['Приз'],'Дополнительный приз');
+ assert.equal(winners.find(row=>row['Билет']==='7-248')['Приз'],'Массовый приз');
+ for(const row of winners){
+  const contact=contacts.find(item=>item.number===row['Билет']);
+  assert.deepEqual([row['Фамилия'],row['Имя'],row['Агломерация'],row['Почта'],row['Выпавший номер']],
+   [contact.last,contact.first,contact.agglomeration,contact.email,'7-428']);
+ }
+ await assert.rejects(roundWorkbook('7-428',groups,contacts.slice(1)),/Повторите поиск/);
+ const onlySuffix=contacts.filter(row=>row.number!=='7-428');
+ const noMain=await roundWorkbook('7-428',{...groups,main:null},onlySuffix);
+ const suffixSheet=X.read(await noMain.arrayBuffer()).Sheets['Розыгрыш 7-428'];
+ assert.ok(X.utils.sheet_to_json(suffixSheet).every(row=>row['Приз']!=='Главный приз'));
  for(const [q,expected] of [['1-111',['1-111']],['1111',['1-111']],['111',['1-111','11-111']]]){
   const res=await registry.GET(new Request('https://test.invalid/api/control/export?q='+q,{headers:authHeaders}));
   assert.equal(res.status,200);

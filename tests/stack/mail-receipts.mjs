@@ -1,8 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recipientRejected, sendMail, Undeliverable } from '../../lib/mail/transport.ts';
+import { recipientRejected, sendMail, smtpDiagnostic, Undeliverable } from '../../lib/mail/transport.ts';
 import { applyReceipt } from '../../services/shared/receipts.mjs';
 import { parseReceipts, suppressed } from '../../services/mail/receipts.mjs';
+
+test('SMTP diagnostics keep the stage and status without exposing SMTP text or unexpected codes', () => {
+  const refusal = {
+    code: 'EENVELOPE',
+    command: 'RCPT TO',
+    responseCode: 550,
+    response: '550 someone@example.invalid',
+  };
+  assert.deepEqual(smtpDiagnostic(refusal), { reason: 'smtp_envelope', command: 'RCPT TO', smtpStatus: 550 });
+  assert.deepEqual(smtpDiagnostic({
+    code: 'constructor', command: 'RCPT TO someone@example.invalid', responseCode: '550',
+  }), { reason: 'smtp_unknown' });
+  assert.deepEqual(smtpDiagnostic({ code: 'ETIMEDOUT', command: 'CONN' }),
+    { reason: 'smtp_timeout', command: 'CONN' });
+});
 
 test('recipient refusal versus a transient or configuration failure',async t=>{
   const rcpt={command:'RCPT TO',responseCode:550,response:'550 5.1.1 user unknown'};

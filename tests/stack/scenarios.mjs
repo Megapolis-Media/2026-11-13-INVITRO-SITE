@@ -71,6 +71,12 @@ test('one public HTTP endpoint, static site and all eight isolated services', {t
   assert.equal((await json(await editor('/api/control?ticket='+winner.number))).id,winner.id);
   const round = await json(await editor('/api/control?round='+winner.number));
   assert.equal(prizeMatches(winner.number,round.matches).main?.id,winner.id);
+  const exportPath = '/api/control/export?round=' + winner.number;
+  assert.equal((await request(exportPath,{cookie})).status,401);
+  const exported = await json(await editor(exportPath));
+  assert.deepEqual(exported.rows.map(row=>row.number),round.matches.map(row=>row.number));
+  assert.ok(exported.rows.every(row=>row.email===email));
+  assert.ok(round.matches.every(row=>!('email' in row)));
   await json(await editor('/api/control',{action:'overlay',ticket:winner.id,visible:true}));
   const link = new URL((await json(await editor('/api/control',{action:'overlayLink'}))).url);
   assert.equal(link.origin,origin);

@@ -1,5 +1,5 @@
 import type { EventConfig } from '@/lib/event/config';
-import { exactTicketId } from '@/lib/event/drawn-ticket';
+import { exactTicketId, parseRound } from '@/lib/event/drawn-ticket';
 import { authorize, state, validate, signature } from '@/lib/event/server';
 import { verifiedWinners, lookup, matchingTickets, roundTickets } from '@/lib/event/draw';
 import { forwardEvent } from '@/lib/event/forward';
@@ -16,11 +16,11 @@ export async function GET(req: Request) {
     const params = new URL(req.url).searchParams;
     const round = params.get('round'), drawn = params.get('drawn'), ticket = params.get('ticket');
     if (round !== null) {
-      const id = exactTicketId(round);
-      if (id === null || !/^[1-9]{3}$/.test(String((id - 1) % 1000))) {
+      const parsed = parseRound(round);
+      if (!parsed) {
         throw fail('Введите группу и три цифры от 1 до 9, например 12-746.');
       }
-      const matches = (await roundTickets(id)).map(({ id, name, agglomeration }) =>
+      const matches = (await roundTickets(parsed.digit)).map(({ id, name, agglomeration }) =>
         ({ number: ticketNumber(id), name, agglomeration }));
       return json({ matches });
     }

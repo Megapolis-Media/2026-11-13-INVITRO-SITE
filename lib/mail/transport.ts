@@ -56,6 +56,36 @@ export function recipientRejected(error: unknown) {
     && /\b5\.1\.[1236]\b|\b5\.2\.1\b/i.test(e.response ?? '');
 }
 
+// Nodemailer's message and SMTP response can contain addresses or message content.
+// Retain only recognized error codes, protocol stages and the numeric SMTP status.
+export function smtpDiagnostic(error: unknown) {
+  const failure = error as { code?: string; command?: string; responseCode?: number } | null;
+  const reasons = {
+    ETIMEDOUT: 'smtp_timeout',
+    ECONNECTION: 'smtp_connection',
+    ECONNREFUSED: 'smtp_connection',
+    ECONNRESET: 'smtp_connection',
+    ESOCKET: 'smtp_connection',
+    EDNS: 'smtp_dns',
+    ENOTFOUND: 'smtp_dns',
+    EAI_AGAIN: 'smtp_dns',
+    ETLS: 'smtp_tls',
+    EAUTH: 'smtp_auth',
+    EENVELOPE: 'smtp_envelope',
+    EMESSAGE: 'smtp_message',
+  } as const;
+  const code = failure?.code;
+  const command = failure?.command;
+  const smtpStatus = failure?.responseCode;
+  return {
+    reason: code && Object.hasOwn(reasons, code) ? reasons[code as keyof typeof reasons] : 'smtp_unknown',
+    ...(command && ['CONN', 'EHLO', 'HELO', 'STARTTLS', 'AUTH', 'AUTH PLAIN', 'AUTH LOGIN',
+      'MAIL FROM', 'RCPT TO', 'DATA'].includes(command) ? { command } : {}),
+    ...(typeof smtpStatus === 'number' && Number.isInteger(smtpStatus) &&
+      smtpStatus >= 400 && smtpStatus < 600 ? { smtpStatus } : {}),
+  };
+}
+
 export async function sendMail(config: MailSettings, { idempotencyKey, attempted, attachments, ...message }: Message) {
   if (config.MAIL_SERVICE_URL) {
     const url = serviceUrl(config);
@@ -88,7 +118,9 @@ export async function sendMail(config: MailSettings, { idempotencyKey, attempted
       getSocket(_options, callback) {
         // Use the runtime's TCP resolver. Nodemailer still negotiates and verifies STARTTLS.
         const connection = createConnection({ host, port });
-        const timer = setTimeout(() => connection.destroy(new Error('SMTP connection timed out')), connectionTimeout);
+        const timer = setTimeout(() => {
+          connection.destroy(Object.assign(new Error('SMTP connection timed out'), { code: 'ETIMEDOUT' }));
+        }, connectionTimeout);
         const onError = (error: Error) => {
           clearTimeout(timer);
           callback(error, {});
@@ -115,6 +147,15 @@ export async function sendMail(config: MailSettings, { idempotencyKey, attempted
       if (!result.accepted.length || result.rejected.length) throw new Error('Mail recipient rejected');
       return;
     } catch (error) {
+      const { reason, ...diagnostic } = smtpDiagnostic(error);
+      console.warn(JSON.stringify({
+        event: 'mail_delivery_failed',
+        stage: 'smtp',
+        reason,
+        kind: idempotencyKey?.startsWith('postcard-') ? 'postcard'
+          : idempotencyKey?.startsWith('ticket-') ? 'ticket' : 'otp',
+        ...diagnostic,
+      }));
       if (recipientRejected(error)) throw new Undeliverable();
       throw error;
     } finally {

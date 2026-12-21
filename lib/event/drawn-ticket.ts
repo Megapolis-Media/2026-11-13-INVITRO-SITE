@@ -10,6 +10,12 @@ export function exactTicketId(value:string):number|null {
  return ticket?(ticket.group-1)*1000+Number(ticket.digits)+1:null;
 }
 
+export function parseRound(value:string) {
+ const ticket=parseTicketNumber(value);
+ if(!ticket||!/^[1-9]{3}$/.test(ticket.digits))return null;
+ return {number:`${ticket.group}-${ticket.digits}`,digit:Number(ticket.digits.slice(-1))};
+}
+
 export type RoundTicket = {number:string; name:string; agglomeration:string};
 
 export function prizeMatches(value:string, rows:RoundTicket[]) {

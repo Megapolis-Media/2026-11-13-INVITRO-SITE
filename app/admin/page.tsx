@@ -3,13 +3,22 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {Inbox as InboxIcon,Radio,CalendarDays,Users,MonitorPlay,Trophy,BookOpen,Save,Eye,Upload,Download,Search,Play,Square,Settings,ArrowLeft,Check,ExternalLink} from 'lucide-react';
 import {defaultConfig,EventConfig,Phase,phases,phaseNames,blockNames,Block} from '@/lib/event/config';
 import {exportTickets,TicketRow,download,ticketJPEG} from '@/lib/event/exports';
+import {roundWorkbook} from '@/lib/event/round-export';
 import {studioAuthorization} from '@/lib/event/studio-authorization';
-import {drawnTicketIds,exactTicketId,prizeMatches,type RoundTicket} from '@/lib/event/drawn-ticket';
+import {drawnTicketIds,exactTicketId,prizeMatches,parseRound,type RoundTicket} from '@/lib/event/drawn-ticket';
 import Inbox from '../studio/inbox';
 import MetrikaSettingsPanel from './metrika';
 import './admin.css';
 const tabs=[['scenes','Сайт и режимы',MonitorPlay],['schedule','Расписание',CalendarDays],['tickets','Билеты',Users],['inbox','Заявки',InboxIcon],['winners','Победители',Trophy],['air','Графика vMix',Radio],['settings','Регистрация',Settings],['metrika','Яндекс.Метрика',MonitorPlay]] as const;
 type TicketMatch={id:number;number:string;name:string;agglomeration:string;kind:string};
+const demoTickets=[
+ ['12-746','Анна','Иванова','Москва'],['2-746','Игорь','Соколов','Юг'],
+ ['3-246','Елена','Петрова','Урал'],['8-136','Олег','Орлов','Москва'],
+ ['1-111','Мария','Волкова','Юг'],['4-867','Сергей','Белов','Урал'],
+ ['3-167','Ольга','Смирнова','Москва'],['2-127','Илья','Морозов','Юг'],
+].map(([number,first,last,agglomeration])=>({
+ number,first,last,agglomeration,name:`${first} ${last}`,email:`demo-${number}@example.invalid`,
+}));
 export default function Admin(){const [key,setKey]=useState(''),[signed,setSigned]=useState(false),[demo,setDemo]=useState(false),[config,setConfig]=useState<EventConfig>(structuredClone(defaultConfig)),[revision,setRevision]=useState(0),[tab,setTab]=useState('scenes'),[phase,setPhase]=useState<Phase>('before'),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[reg,setReg]=useState<any>(null),[rows,setRows]=useState<TicketRow[]>([]),[query,setQuery]=useState(''),[loadedQuery,setLoadedQuery]=useState<string|null>(null),[next,setNext]=useState<number|null>(null),[ticket,setTicket]=useState(''),[manualTicket,setManualTicket]=useState<TicketMatch|null>(null),[matches,setMatches]=useState<TicketMatch[]|null>(null),[airTicket,setAirTicket]=useState(''),[airMatch,setAirMatch]=useState<TicketMatch|null>(null),[overlay,setOverlay]=useState(''),[preview,setPreview]=useState(false),[device,setDevice]=useState('desktop'),[prize,setPrize]=useState(''),[avatar,setAvatar]=useState(''),[place,setPlace]=useState(1),[confirmPublish,setConfirmPublish]=useState(false),[dirty,setDirty]=useState(false);const frame=useRef<HTMLIFrameElement>(null),cancel=useRef<AbortController|null>(null);
 const [round,setRound]=useState('');
 const [roundResults,setRoundResults]=useState<RoundTicket[]|null>(null);
@@ -21,16 +30,28 @@ function clearDraw(){
  setManualTicket(null);
  setMatches(null);
 }
-const roundId=exactTicketId(round);
+const parsedRound=parseRound(round);
 const digits=round.trim().slice(-3);
 async function searchRound(){
  setRoundResults(null);
  await run(async()=>{
-  if(roundId===null||!/^[1-9]{3}$/.test(digits))throw Error('Введите номер, например 12-746.');
+  if(!parsedRound)throw Error('Введите номер, например 12-746.');
   const results=demo
-   ? ['12-746','2-746','3-246','8-136','1-111','4-867','3-167','2-127'].filter(n=>n.endsWith(digits.slice(-1))).map(number=>({number,name:'Демоучастник',agglomeration:''}))
+   ? demoTickets.filter(row=>row.number.endsWith(digits.slice(-1)))
    : (await request('/api/control?round='+encodeURIComponent(round))).matches;
   setRoundResults(results);
+ });
+}
+async function exportRound(){
+ if(!groups||!roundResults?.length||!parsedRound)return;
+ const {number}=parsedRound;
+ await run(async()=>{
+  const contacts=demo
+   ? demoTickets.filter(row=>row.number.endsWith(digits.slice(-1)))
+   : (await request('/api/control/export?round='+encodeURIComponent(number))).rows;
+  const file=await roundWorkbook(number,groups,contacts);
+  download(file,`${demo?'demo-':''}invitro-winners-${number}.xlsx`);
+  setStatus(`Excel по номеру ${number} готов. Билетов в выгрузке: ${roundResults.length}.`);
  });
 }
 useEffect(()=>{const params=new URLSearchParams(location.search);if(params.get('demo')==='1'){setDemo(true);setSigned(true);if(params.get('tab')==='inbox')setTab('inbox')}},[]);
@@ -114,6 +135,10 @@ const roundSearch=<div className="prize-search">
   <input aria-label="Выпавший номер билета" placeholder="Например, 4-867" required disabled={busy} value={round}
    onChange={e=>{setRound(e.target.value);setRoundResults(null)}}/>
   <button disabled={busy} data-ui-action="secondary"><Search size={18}/>Найти совпадения</button>
+  {!!roundResults?.length&&<button type="button" disabled={busy} data-ui-action="secondary"
+   title="Выгрузить результаты этого поиска в Excel" onClick={()=>void exportRound()}>
+   <Download size={18}/>Выгрузить
+  </button>}
  </form>
  {groups&&<>
   <div className="ticket-found" role="status">

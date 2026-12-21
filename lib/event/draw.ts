@@ -59,6 +59,6 @@ export function matchingTickets(value: string) {
   return queryTickets({ ids });
 }
 
-export function roundTickets(id: number) {
-  return queryTickets({ digit: (id - 1) % 10 });
+export function roundTickets(digit: number) {
+  return queryTickets({ digit });
 }

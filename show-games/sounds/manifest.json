@@ -6,15 +6,18 @@
   "sounds": [
     {
       "file": "barrel-roll.ogg",
-      "durationSeconds": 1.332,
-      "peakDbfs": -10.1,
+      "durationSeconds": 1.363,
+      "peakDbfs": -8.7,
       "source": "https://github.com/Megapolis-Media/2026-12-17-36.6-GAME/blob/fd7350eaa74e872311599b2b59d1c06fe4ac668b/show-games/web/new-year/sfx/barrel-roll.ogg",
       "layers": [
-        { "design": "whoosh/soft", "seed": 91, "onsetMs": 0, "gainDb": -3.5, "lufs": -25 },
-        { "design": "shine/glint", "seed": 91, "pitch": "A6", "onsetMs": 165, "gainDb": -1, "lufs": -25 },
-        { "design": "success/done", "seed": 1824, "pitch": "D6", "voice": "kalimba", "onsetMs": 920, "gainDb": -0.5, "lufs": -26 }
+        { "design": "whoosh/soft", "seed": 91, "onsetMs": 0, "gainDb": -8, "lufs": -25 },
+        { "design": "step/snow", "seed": 2, "onsetMs": 95, "gainDb": 1, "lufs": -26 },
+        { "design": "step/snow", "seed": 2, "onsetMs": 402, "gainDb": -4, "lufs": -26 },
+        { "design": "gem/sparkle", "seed": 45, "onsetMs": 215, "gainDb": -1, "lufs": -19 },
+        { "design": "magic/cast", "seed": 313, "onsetMs": 65, "gainDb": -3, "lufs": -23 },
+        { "design": "success/done", "seed": 1824, "pitch": "D6", "voice": "kalimba", "onsetMs": 902, "gainDb": -1, "lufs": -24 }
       ],
-      "processing": "The roll from 36.6 — GAME is mixed with a glint that fades during the trail and a short kalimba ending timed to the 950 ms roll. 65 Hz high-pass after mixing."
+      "processing": "The original 36.6 roll is layered with two soft snow bursts (650–4300 Hz), glockenspiel sparkles and an airy magic swell. A short kalimba note leads into the 950 ms landing. Snow repeat, glockenspiel and magic are sped up 1.15x, 1.12x and 1.28x respectively. 70 Hz high-pass and peak limiter after mixing."
     },
     {
       "file": "grid-open.ogg",

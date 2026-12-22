@@ -44,12 +44,14 @@ export function createBarrelTrail(canvas) {
   let lastTime = 0;
   let area;
 
-  function add(x, y, size, snow, landing = false) {
+  function add(x, y, size, snow, back, landing = false) {
+    const speed = size * (landing ? random(-.42, .65) : random(.12, .5));
+    const drift = size * (landing ? random(-.45, .45) : random(-.15, .15));
     particles.push({
       x, y, snow,
       size: size * (snow ? random(.027, .054) : random(.018, .046)),
-      vx: size * (landing ? random(-.42, .65) : random(.12, .5)),
-      vy: size * (landing ? random(-.6, -.19) : random(-.31, .05)),
+      vx: back.x * speed - back.y * drift,
+      vy: back.y * speed + back.x * drift - size * (landing ? .28 : .09),
       angle: random(0, tau), spin: random(-1.6, 1.6),
       lifetime: random(.42, .76), age: 0,
       color: Math.random() < .25 ? '#ffe4a8' : '#f5fbff',
@@ -62,16 +64,22 @@ export function createBarrelTrail(canvas) {
   }
 
   function emit() {
-    const { piece, size } = follower;
+    const { piece, size, back } = follower;
     const point = center(piece);
-    if (previous && point.x < area.width + size * .5) {
-      const travelled = Math.max(0, previous.x - point.x);
+    const margin = size * .5;
+    if (previous && point.x > -margin && point.x < area.width + margin && point.y > -margin && point.y < area.height + margin) {
+      const dx = previous.x - point.x;
+      const dy = previous.y - point.y;
+      const travelled = Math.max(0, back.x * dx + back.y * dy);
       const spacing = Math.max(10, size * .115);
       const count = Math.min(7, Math.floor((travelled + carried) / spacing));
       for (let index = 0; index < count; index += 1) {
-        const x = point.x + travelled * (index / count) + size * random(.29, .48);
-        add(x, point.y + size * random(-.19, .21), size, false);
-        if (Math.random() < .74) add(x, point.y + size * random(-.25, .24), size, true);
+        const offset = size * random(.29, .48);
+        const spread = size * random(-.25, .24);
+        const x = point.x + dx * (index / count) + back.x * offset - back.y * spread;
+        const y = point.y + dy * (index / count) + back.y * offset + back.x * spread;
+        add(x, y, size, false, back);
+        if (Math.random() < .74) add(x + back.y * size * .04, y - back.x * size * .04, size, true, back);
       }
       carried = (travelled + carried) % spacing;
     }
@@ -120,8 +128,8 @@ export function createBarrelTrail(canvas) {
   addEventListener('resize', () => { if (!canvas.hidden) resize(); });
 
   return {
-    follow(piece, size) {
-      follower = { piece, size };
+    follow(piece, size, back) {
+      follower = { piece, size, back };
       previous = center(piece);
       carried = 0;
       if (frame) return;
@@ -130,10 +138,14 @@ export function createBarrelTrail(canvas) {
       frame = requestAnimationFrame(paint);
     },
     land(piece, size) {
+      const { back } = follower;
       follower = undefined;
       const { x, y } = center(piece);
       for (let index = 0; index < 10; index += 1) {
-        add(x + size * random(.18, .45), y + size * random(.08, .3), size, index % 3 === 0, true);
+        const offset = size * random(.18, .45);
+        const spread = size * random(-.22, .22);
+        add(x + back.x * offset - back.y * spread, y + back.y * offset + back.x * spread,
+          size, index % 3 === 0, back, true);
       }
     },
     clear() {

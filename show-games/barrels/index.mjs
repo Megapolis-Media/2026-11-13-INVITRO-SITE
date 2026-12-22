@@ -2,11 +2,21 @@ import { RequestError } from '../http.mjs';
 import { createLiveGame } from '../live-game.mjs';
 
 const numbers = [1, 2, 3, 4];
-const initial = { visible: false, numbers: [], generation: 0 };
+const positions = ['top', 'center', 'bottom'];
+const directions = ['left', 'right', 'top', 'bottom'];
+const defaultLayout = { position: 'bottom', direction: 'right' };
+const initial = { visible: false, numbers: [], generation: 0, ...defaultLayout };
 
 function roll(state, command) {
+  if (command?.action === 'layout') {
+    const { position = state.position, direction = state.direction } = command;
+    if (!positions.includes(position) || !directions.includes(direction)) {
+      throw new RequestError(422, 'Выберите положение ряда и сторону выката.');
+    }
+    return position === state.position && direction === state.direction ? state : { ...state, position, direction };
+  }
   if (command?.action === 'clear') {
-    return state.numbers.length ? { ...initial, generation: state.generation + 1 } : state;
+    return state.numbers.length ? { ...state, visible: false, numbers: [], generation: state.generation + 1 } : state;
   }
   if (command?.action !== 'roll') throw new RequestError(422, 'Неизвестная команда.');
   const { number } = command;
@@ -22,7 +32,11 @@ function restore(state) {
     || new Set(state.numbers).size !== state.numbers.length || (state.visible && !state.numbers.length)) {
     throw new Error('Не удалось восстановить выпавшие бочонки.');
   }
-  return { visible: state.visible, numbers: state.numbers, generation: state.generation };
+  return {
+    visible: state.visible, numbers: state.numbers, generation: state.generation,
+    position: positions.includes(state.position) ? state.position : defaultLayout.position,
+    direction: directions.includes(state.direction) ? state.direction : defaultLayout.direction,
+  };
 }
 
 export const barrels = {

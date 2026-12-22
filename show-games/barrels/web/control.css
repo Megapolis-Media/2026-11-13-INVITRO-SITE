@@ -3,3 +3,14 @@
 .barrel-buttons .control[data-drawn] { background: #d7f4ef; border-color: #9accc5; color: #00554e; opacity: 1; }
 .barrel-controls-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .65rem; }
 .barrel-count { color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; }
+.barrel-settings { margin-top: .75rem; border: 1px solid var(--border); border-radius: .55rem; padding: 0 .65rem; }
+.barrel-settings summary { padding: .6rem 0; cursor: pointer; font-weight: 650; }
+.barrel-settings fieldset { border: 0; min-width: 0; padding: 0; margin: 0 0 .6rem; }
+.barrel-settings legend { padding: 0; margin-bottom: .28rem; font-size: .88rem; font-weight: 650; }
+.barrel-choices { display: flex; flex-wrap: wrap; gap: .35rem; }
+.barrel-choices label { position: relative; display: inline-flex; }
+.barrel-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.barrel-choices label > span { display: inline-flex; align-items: center; gap: .3em; padding: .25rem .55rem; min-height: 44px; border: 1px solid var(--border); border-radius: .45rem; font-size: .88rem; }
+.barrel-choices input:checked + span { background: #d7f4ef; border-color: #9accc5; color: #00554e; }
+.barrel-choices input:focus-visible + span { outline: 3px solid #ff5601; outline-offset: 3px; }
+.barrel-choices input:disabled + span { opacity: .55; }

@@ -2,7 +2,7 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; overflow: hidden; background: transparent; }
 
-.barrel-trail { position: fixed; inset: auto 0 0; width: 100%; height: 36vh; pointer-events: none; }
+.barrel-trail { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 .barrel-stage {
   --ball-size: clamp(2.45rem, min(9vw, 22vh), 10.75rem);
@@ -12,6 +12,9 @@ html, body { margin: 0; overflow: hidden; background: transparent; }
 }
 
 .barrel-line { display: flex; gap: var(--ball-gap); margin: 0; padding: 0; list-style: none; }
+.barrel-stage[data-position="top"] { inset-block: 6vh auto; }
+.barrel-stage[data-position="center"] { inset-block: 50% auto; transform: translateY(-50%); }
+.barrel-stage[data-direction="left"] .barrel-line { flex-direction: row-reverse; }
 .barrel-slot { flex: 0 0 var(--ball-size); width: var(--ball-size); height: var(--ball-size); }
 .barrel-slot[data-waiting] { visibility: hidden; }
 .barrel-piece { display: block; width: 100%; height: 100%; transform-origin: 50% 56%; }

@@ -5,8 +5,12 @@ const buttons = [...panel.querySelectorAll('button[data-number]')];
 const count = panel.querySelector('.barrel-count');
 const clear = panel.querySelector('.barrel-clear');
 const error = panel.querySelector('.barrel-error');
+const settings = panel.querySelector('.barrel-settings');
+const choices = settings.querySelectorAll('input');
+const fields = settings.querySelectorAll('fieldset');
 let state;
 const pending = new Set();
+const layoutDraft = new Map();
 let commands = Promise.resolve();
 let clearing = false;
 
@@ -19,6 +23,11 @@ function render() {
     const played = drawn.includes(number);
     button.toggleAttribute('data-drawn', played);
     button.disabled = !state || played || clearing || pending.has(number);
+  }
+  for (const field of fields) field.disabled = !state;
+  for (const choice of choices) {
+    const value = layoutDraft.get(choice.name)?.value ?? state?.[choice.name];
+    if (value !== undefined) choice.checked = value === choice.value;
   }
 }
 
@@ -47,6 +56,15 @@ clear.addEventListener('click', async () => {
   render();
   await submit({ action: 'clear' });
   clearing = false;
+  render();
+});
+
+settings.addEventListener('change', async ({ target }) => {
+  const { name, value } = target;
+  const draft = { value };
+  layoutDraft.set(name, draft);
+  await submit({ action: 'layout', [name]: value });
+  if (layoutDraft.get(name) === draft) layoutDraft.delete(name);
   render();
 });
 

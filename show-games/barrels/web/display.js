@@ -8,6 +8,12 @@ const audio = createDisplayAudio(['barrel-roll']);
 const trail = createBarrelTrail(document.querySelector('.barrel-trail'));
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const pending = [];
+const startOffsets = {
+  left: (bounds, bleed) => [-bounds.right - bleed, 0],
+  right: (bounds, bleed) => [innerWidth - bounds.left + bleed, 0],
+  top: (bounds, bleed) => [0, -bounds.bottom - bleed],
+  bottom: (bounds, bleed) => [0, innerHeight - bounds.top + bleed],
+};
 let running;
 let previous;
 
@@ -41,15 +47,15 @@ function rollNext() {
     } else {
       const { slot, piece } = pending.shift();
       const bounds = slot.getBoundingClientRect();
-      const distance = window.innerWidth - bounds.left + bounds.width * .15;
-      const rotations = Math.max(1, Math.round(distance / (Math.PI * bounds.width)));
+      const [x, y] = startOffsets[stage.dataset.direction](bounds, bounds.width * .15);
+      const turns = Math.max(1, Math.round(Math.hypot(x, y) / (Math.PI * bounds.width))) * Math.sign(x || y);
       const animation = piece.animate([
-        { transform: `translateX(${distance}px) rotate(${rotations * 360}deg)` },
-        { transform: 'translateX(0) rotate(0deg)' },
+        { transform: `translate(${x}px, ${y}px) rotate(${turns * 360}deg)` },
+        { transform: 'translate(0, 0) rotate(0deg)' },
       ], { duration: 950, easing: 'cubic-bezier(.26, .08, .27, 1)' });
       running = animation;
       delete slot.dataset.waiting;
-      trail.follow(piece, bounds.width);
+      trail.follow(piece, bounds.width, { x: Math.sign(x), y: Math.sign(y) });
       animation.onfinish = () => {
         if (running !== animation) return;
         trail.land(piece, bounds.width);
@@ -73,6 +79,14 @@ displayFeed('barrels', state => {
   audio.updateBackground(state);
   const before = previous;
   previous = state;
+  if (stage.dataset.position !== state.position || stage.dataset.direction !== state.direction) {
+    running?.cancel();
+    running = undefined;
+    trail.clear();
+    audio.stop();
+    stage.dataset.position = state.position;
+    stage.dataset.direction = state.direction;
+  }
   stage.hidden = !state.visible;
   if (!state.visible) {
     reset();

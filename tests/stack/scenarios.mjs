@@ -5,7 +5,14 @@ import { randomUUID } from 'node:crypto';
 import { completeGames } from '../participation/complete.mjs';
 import { prizeMatches } from '../../lib/event/drawn-ticket.ts';
 import { facecastPlayerUrl } from '../../lib/event/facecast.ts';
+import { homeLayoutPhase } from '../../lib/event/config.ts';
 const docker = process.env.INVITRO_TEST_STACK === 'compose';
+
+test('the live show keeps the before-show landing page', () => {
+  assert.equal(homeLayoutPhase('before'),'before');
+  assert.equal(homeLayoutPhase('live'),'before');
+  assert.equal(homeLayoutPhase('after'),'after');
+});
 
 test('only FaceCast player links are embedded in the television', () => {
   const player = 'https://facecast.net/w/demo-42?autoplay=0';

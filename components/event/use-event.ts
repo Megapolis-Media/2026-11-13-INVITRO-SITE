@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { defaultConfig, eventPollDelay, type EventConfig, type Phase } from '@/lib/event/config';
+import { defaultConfig, eventPollDelay, homeLayoutPhase, type EventConfig, type Phase } from '@/lib/event/config';
 
 const RETRY_DELAY_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -80,5 +80,6 @@ export function useEvent() {
     };
   }, [preview]);
 
-  return { config, mode, scene: config.scenes[mode], preview };
+  const layoutMode = homeLayoutPhase(mode);
+  return { config, mode, layoutMode, scene: config.scenes[layoutMode], preview };
 }

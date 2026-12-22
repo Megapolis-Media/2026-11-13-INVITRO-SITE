@@ -3,8 +3,8 @@ import {useEffect,useRef,useState,type RefObject} from 'react';
 import {Play,Volume2,VolumeX,Maximize,Minimize} from 'lucide-react';
 import {defaultConfig} from '@/lib/event/config';
 import {tvStaticCue} from '@/lib/radio-tuning';
-import './promo-television.css';
-import CabinetVolume,{rockCabinet} from './cabinet-volume';
+import TelevisionCabinet from './event/television-cabinet';
+import {rockCabinet} from './cabinet-volume';
 
 type Phase='idle'|'impact'|'testcard'|'noise'|'loading'|'playing'|'blocked'|'error'|'ended';
 const mediaPhase=(s:Phase)=>s==='loading'||s==='playing'||s==='blocked';
@@ -118,8 +118,7 @@ export default function PromoTelevision({src,videoRef,sound,onSound}:{src:string
   document.addEventListener('fullscreenchange',exit);
   return()=>document.removeEventListener('fullscreenchange',exit);
  },[]);
- return <div className="promo-tv-stage"><div ref={body} className={'promo-tv-object '+phase} data-state={phase}>
-  <div className="cabinet-floor-shadow" aria-hidden="true"/><div ref={rig} className="promo-tv-rig"><CabinetVolume instrument="tv"/><img className="promo-tv-shell" src="/media/tv-kv-poster.webp" width="1920" height="1080" alt="" decoding="async"/>
+ return <div className="promo-tv-stage"><TelevisionCabinet phase={phase} body={body} rig={rig}>
   <dialog open ref={screen} className="promo-tv-screen" role={expanded?'dialog':'group'} aria-label="Анонс Новогоднего телецентра" onCancel={event=>{event.preventDefault();collapse()}}>
    <video ref={videoRef} src={initialSource} poster={approved?'/hero-v88/bag-match.webp':undefined} muted={!sound} playsInline preload={approved?'auto':'metadata'}
     onLoadedMetadata={metadata} onPlaying={()=>{if(mediaPhase(state.current))enter('playing');else videoRef.current?.pause()}}
@@ -127,9 +126,8 @@ export default function PromoTelevision({src,videoRef,sound,onSound}:{src:string
    <div className="promo-signal" aria-hidden="true"><div className="signal-card"><i/></div><div className="signal-noise"/></div>
    <div className="promo-tv-glass" aria-hidden="true"/>
    <div className="tv-expanded-controls"><button data-ui-action="secondary" type="button" onClick={onSound}>{sound?<Volume2 size={18}/>:<VolumeX size={18}/>} {sound?'Без звука':'Со звуком'}</button><button data-ui-action="secondary" type="button" className="tv-close" onClick={collapse}><Minimize size={18}/>Свернуть</button></div>
-  </dialog><i className="cabinet-entry-light" aria-hidden="true"/><i className="promo-tv-lamp" aria-hidden="true"/>
-  <i className="promo-tv-contact" aria-hidden="true"/></div>
- </div><div className="promo-tv-controls"><button data-ui-action="solid" title={phase==='playing'||phase==='ended'?'Сначала':'Смотреть анонс'} className="ny-button" onClick={()=>start(phase!=='blocked')}><Play size={18}/><span>{phase==='blocked'?'Продолжить':phase==='playing'||phase==='ended'?'Сначала':'Смотреть анонс'}</span></button>
+  </dialog>
+ </TelevisionCabinet><div className="promo-tv-controls"><button data-ui-action="solid" title={phase==='playing'||phase==='ended'?'Сначала':'Смотреть анонс'} className="ny-button" onClick={()=>start(phase!=='blocked')}><Play size={18}/><span>{phase==='blocked'?'Продолжить':phase==='playing'||phase==='ended'?'Сначала':'Смотреть анонс'}</span></button>
  <button data-ui-action="secondary" title={sound?'Без звука':'Со звуком'} className="ny-text-button" onClick={()=>{onSound();if(phase==='idle'||phase==='blocked'||phase==='ended')start(false)}}>{sound?<Volume2 size={18}/>:<VolumeX size={18}/>}<span>{sound?'Без звука':'Со звуком'}</span></button>
  <button data-ui-action="secondary" ref={expandButton} title="Развернуть" className="ny-text-button" onClick={expand}><Maximize size={18}/><span>Развернуть</span></button></div>
  {phase==='error'&&<p className="tv-retry" role="status">Анонс не загрузился. Нажмите «Смотреть анонс», чтобы повторить.</p>}</div>

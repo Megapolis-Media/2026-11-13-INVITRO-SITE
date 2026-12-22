@@ -55,3 +55,8 @@ html:has(dialog.promo-tv-screen:modal){overflow:hidden}
    The media decode and React's playback status may settle a frame later. */
 .promo-tv-object[data-match-cut=true] .promo-signal {display:none}
 .promo-tv-object[data-match-cut=true] .promo-tv-screen>video {opacity:1;transition:none}
+
+.promo-tv-broadcast{pointer-events:auto}
+.promo-tv-broadcast iframe{display:block;width:100%;height:100%;border:0}
+.promo-tv-broadcast>video{opacity:1;background:#001923}
+.promo-tv-broadcast:fullscreen{transform:none;border-radius:0}

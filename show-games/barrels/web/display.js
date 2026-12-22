@@ -4,7 +4,7 @@ import { createBarrelTrail } from './trail.js';
 
 const stage = document.querySelector('.barrel-stage');
 const line = document.querySelector('.barrel-line');
-const audio = createDisplayAudio(['barrel-roll']);
+const audio = createDisplayAudio(['barrel-roll', 'barrel-clear']);
 const trail = createBarrelTrail(document.querySelector('.barrel-trail'));
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const pending = [];
@@ -16,14 +16,54 @@ const startOffsets = {
 };
 let running;
 let previous;
+let latest;
+let clearing = false;
 
-function reset() {
-  pending.length = 0;
+function stopRoll() {
   running?.cancel();
   running = undefined;
   trail.clear();
   audio.stop();
+}
+
+function reset() {
+  pending.length = 0;
+  stopRoll();
   line.replaceChildren();
+}
+
+async function clearDisplay() {
+  clearing = true;
+  const moving = running?.effect.target;
+  if (moving) {
+    const bounds = moving.getBoundingClientRect();
+    if (bounds.right <= 0 || bounds.left >= innerWidth || bounds.bottom <= 0 || bounds.top >= innerHeight) {
+      moving.parentElement.dataset.waiting = '';
+    } else {
+      moving.style.transform = getComputedStyle(moving).transform;
+    }
+  }
+  pending.length = 0;
+  stopRoll();
+
+  for (const piece of line.querySelectorAll('.barrel-slot:not([data-waiting]) .barrel-piece')) {
+    const base = piece.style.transform ? `${piece.style.transform} ` : '';
+    const frames = reducedMotion.matches ? [{ opacity: 1 }, { opacity: 0 }] : [
+      { transform: `${base}rotate(0deg) scale(1)`, opacity: 1 },
+      { transform: `${base}rotate(90deg) scale(.52)`, opacity: .94, offset: .55 },
+      { transform: `${base}rotate(170deg) scale(.01)`, opacity: 0 },
+    ];
+    const animation = piece.animate(frames, {
+      duration: 210, easing: 'cubic-bezier(.34, .05, .72, .94)', fill: 'forwards',
+    });
+    void audio.play('barrel-clear');
+    await animation.finished;
+  }
+
+  line.replaceChildren();
+  stage.hidden = true;
+  clearing = false;
+  if (latest) render(latest);
 }
 
 function add(number, animate) {
@@ -75,15 +115,15 @@ reducedMotion.addEventListener('change', () => {
   rollNext();
 });
 
-displayFeed('barrels', state => {
-  audio.updateBackground(state);
+function render(state) {
   const before = previous;
   previous = state;
+  if (before?.visible && before.generation !== state.generation && !state.visible && !state.numbers.length) {
+    void clearDisplay();
+    return;
+  }
   if (stage.dataset.position !== state.position || stage.dataset.direction !== state.direction) {
-    running?.cancel();
-    running = undefined;
-    trail.clear();
-    audio.stop();
+    stopRoll();
     stage.dataset.position = state.position;
     stage.dataset.direction = state.direction;
   }
@@ -104,4 +144,13 @@ displayFeed('barrels', state => {
     for (const number of state.numbers.slice(before.numbers.length)) add(number, true);
   }
   rollNext();
-}, () => { previous = undefined; });
+}
+
+displayFeed('barrels', state => {
+  audio.updateBackground(state);
+  latest = state;
+  if (!clearing) render(state);
+}, () => {
+  latest = undefined;
+  previous = undefined;
+});

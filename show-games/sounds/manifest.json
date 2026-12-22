@@ -20,6 +20,16 @@
       "processing": "The original 36.6 roll is layered with two soft snow bursts (650–4300 Hz), glockenspiel sparkles and an airy magic swell. A short kalimba note leads into the 950 ms landing. Snow repeat, glockenspiel and magic are sped up 1.15x, 1.12x and 1.28x respectively. 70 Hz high-pass and peak limiter after mixing."
     },
     {
+      "file": "barrel-clear.ogg",
+      "durationSeconds": 0.198,
+      "peakDbfs": -15.2,
+      "layers": [
+        { "design": "teleport/out", "seed": 1238, "onsetMs": 0, "gainDb": -1, "dur": 0.18, "lufs": -27 },
+        { "design": "shine/glint", "seed": 91, "pitch": "A6", "onsetMs": 64, "gainDb": -3, "dur": 0.14, "lufs": -30 }
+      ],
+      "processing": "The teleport is shortened 2.72x with a 180 Hz high-pass and a 46 ms fade. The glint is trimmed to 133 ms with a 650 Hz high-pass and a 98 ms fade. Mixed to fit one 210 ms exit animation."
+    },
+    {
       "file": "grid-open.ogg",
       "durationSeconds": 0.66,
       "peakDbfs": -7.2,

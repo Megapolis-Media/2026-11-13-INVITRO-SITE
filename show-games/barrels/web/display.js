@@ -3,7 +3,6 @@ import { createDisplayAudio } from '/game-sound.js';
 
 const stage = document.querySelector('.barrel-stage');
 const line = document.querySelector('.barrel-line');
-const counter = document.querySelector('.barrel-counter');
 const audio = createDisplayAudio(['barrel-roll']);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const pending = [];
@@ -31,12 +30,6 @@ function add(number, animate) {
   line.append(slot);
 }
 
-function updateCounter() {
-  const landed = line.childElementCount - pending.length - Number(Boolean(running));
-  counter.value = `${landed}/4`;
-  counter.setAttribute('aria-label', `Выкатилось ${landed} из 4`);
-}
-
 function rollNext() {
   if (!running && pending.length) {
     void audio.play('barrel-roll');
@@ -60,7 +53,6 @@ function rollNext() {
       };
     }
   }
-  updateCounter();
 }
 
 reducedMotion.addEventListener('change', () => {

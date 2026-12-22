@@ -2,6 +2,8 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; overflow: hidden; background: transparent; }
 
+.barrel-trail { position: fixed; inset: auto 0 0; width: 100%; height: 36vh; pointer-events: none; }
+
 .barrel-stage {
   --ball-size: clamp(2.45rem, min(9vw, 22vh), 10.75rem);
   --ball-gap: clamp(.2rem, .55vw, .65rem);

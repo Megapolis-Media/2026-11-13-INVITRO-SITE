@@ -43,6 +43,7 @@ export const barrels = {
   assets: {
     'display.js': 'show-games/barrels/web/display.js',
     'display.css': 'show-games/barrels/web/display.css',
+    'trail.js': 'show-games/barrels/web/trail.js',
     ...Object.fromEntries(numbers.map(number => [`ball-${number}.webp`, `show-games/barrels/assets/ball-${number}.webp`])),
   },
 };

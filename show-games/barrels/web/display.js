@@ -1,9 +1,11 @@
 import { displayFeed, element } from '/broadcast.js';
 import { createDisplayAudio } from '/game-sound.js';
+import { createBarrelTrail } from './trail.js';
 
 const stage = document.querySelector('.barrel-stage');
 const line = document.querySelector('.barrel-line');
 const audio = createDisplayAudio(['barrel-roll']);
+const trail = createBarrelTrail(document.querySelector('.barrel-trail'));
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const pending = [];
 let running;
@@ -13,6 +15,7 @@ function reset() {
   pending.length = 0;
   running?.cancel();
   running = undefined;
+  trail.clear();
   audio.stop();
   line.replaceChildren();
 }
@@ -46,8 +49,10 @@ function rollNext() {
       ], { duration: 950, easing: 'cubic-bezier(.26, .08, .27, 1)' });
       running = animation;
       delete slot.dataset.waiting;
+      trail.follow(piece, bounds.width);
       animation.onfinish = () => {
         if (running !== animation) return;
+        trail.land(piece, bounds.width);
         running = undefined;
         rollNext();
       };
@@ -56,7 +61,9 @@ function rollNext() {
 }
 
 reducedMotion.addEventListener('change', () => {
-  if (!reducedMotion.matches || !running) return;
+  if (!reducedMotion.matches) return;
+  trail.clear();
+  if (!running) return;
   running.cancel();
   running = undefined;
   rollNext();

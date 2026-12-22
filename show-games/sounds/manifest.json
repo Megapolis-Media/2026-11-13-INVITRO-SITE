@@ -6,11 +6,15 @@
   "sounds": [
     {
       "file": "barrel-roll.ogg",
-      "durationSeconds": 0.515,
-      "peakDbfs": -9.6,
+      "durationSeconds": 1.332,
+      "peakDbfs": -10.1,
       "source": "https://github.com/Megapolis-Media/2026-12-17-36.6-GAME/blob/fd7350eaa74e872311599b2b59d1c06fe4ac668b/show-games/web/new-year/sfx/barrel-roll.ogg",
-      "layers": [{ "design": "whoosh/soft", "seed": 91, "lufs": -25 }],
-      "processing": "Copied from 36.6 — GAME without re-encoding. The original has a 90 Hz high-pass filter and a 50 ms fade-out."
+      "layers": [
+        { "design": "whoosh/soft", "seed": 91, "onsetMs": 0, "gainDb": -3.5, "lufs": -25 },
+        { "design": "shine/glint", "seed": 91, "pitch": "A6", "onsetMs": 165, "gainDb": -1, "lufs": -25 },
+        { "design": "success/done", "seed": 1824, "pitch": "D6", "voice": "kalimba", "onsetMs": 920, "gainDb": -0.5, "lufs": -26 }
+      ],
+      "processing": "The roll from 36.6 — GAME is mixed with a glint that fades during the trail and a short kalimba ending timed to the 950 ms roll. 65 Hz high-pass after mixing."
     },
     {
       "file": "grid-open.ogg",

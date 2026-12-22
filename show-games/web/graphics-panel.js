@@ -91,6 +91,7 @@ for (const view of cards) {
     view.button.textContent = state?.visible ? 'Скрыть' : 'Показать';
     view.button.disabled = !state?.canShow;
     previewState();
+    view.card.dispatchEvent(new CustomEvent('game-state', { detail: state }));
   };
   view.button.addEventListener('click', async () => {
     view.button.disabled = true;

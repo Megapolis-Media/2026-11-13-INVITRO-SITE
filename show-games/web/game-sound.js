@@ -44,22 +44,22 @@ function keepOutputActive(context) {
   return gain.gain;
 }
 
-export function displaySound(game) {
+export function createDisplayAudio(cues) {
   // The operator's embedded previews are always silent.
-  if (window.parent !== window || !window.AudioContext) return () => {};
+  const silent = { play() {}, stop() {}, updateBackground() {} };
+  if (window.parent !== window || !window.AudioContext) return silent;
 
   let context;
   try { context = new window.AudioContext(); }
-  catch { return () => {}; }
+  catch { return silent; }
   const backgroundGain = keepOutputActive(context);
-  const buffers = new Map([...transitions, ...(banks[game] ?? [])].map(cue => [
+  const buffers = new Map(cues.map(cue => [
     cue,
     fetch(`/sounds/${cue}.ogg`)
       .then(response => response.ok ? response.arrayBuffer() : Promise.reject())
       .then(data => context.decodeAudioData(data))
       .catch(() => null),
   ]));
-  let previous;
   let playing;
   let sequence = 0;
   let noiseGain = 0;
@@ -81,7 +81,7 @@ export function displaySound(game) {
     playing = undefined;
   }
 
-  return async state => {
+  function updateBackground(state) {
     const level = state?.backgroundGainDb;
     const nextGain = Number.isFinite(level) && !state.backgroundMuted ? 10 ** ((level + 12) / 20) : 0;
     if (nextGain !== noiseGain) {
@@ -92,9 +92,10 @@ export function displaySound(game) {
       backgroundGain.setValueAtTime(currentGain, now);
       backgroundGain.linearRampToValueAtTime(nextGain, now + .08);
     }
-    const cue = nextCue(game, previous, state);
-    previous = state;
-    if (!cue || context.state !== 'running') return;
+  }
+
+  async function play(cue) {
+    if (context.state !== 'running') return;
     const request = ++sequence;
     const buffer = await buffers.get(cue);
     if (!buffer || request !== sequence || context.state !== 'running') return;
@@ -107,5 +108,25 @@ export function displaySound(game) {
     source.onended = () => { if (playing === voice) playing = undefined; };
     playing = voice;
     source.start();
+  }
+
+  return {
+    updateBackground,
+    play,
+    stop() {
+      sequence += 1;
+      releaseVoice();
+    },
+  };
+}
+
+export function displaySound(game) {
+  const audio = createDisplayAudio([...transitions, ...(banks[game] ?? [])]);
+  let previous;
+  return state => {
+    audio.updateBackground(state);
+    const cue = nextCue(game, previous, state);
+    previous = state;
+    if (cue) void audio.play(cue);
   };
 }

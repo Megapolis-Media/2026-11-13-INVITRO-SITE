@@ -5,6 +5,31 @@
   "encoding": "Ogg Opus, mono, 48 kHz, variable 64 kbps target",
   "sounds": [
     {
+      "file": "barrel-roll.ogg",
+      "durationSeconds": 1.363,
+      "peakDbfs": -8.7,
+      "source": "https://github.com/Megapolis-Media/2026-12-17-36.6-GAME/blob/fd7350eaa74e872311599b2b59d1c06fe4ac668b/show-games/web/new-year/sfx/barrel-roll.ogg",
+      "layers": [
+        { "design": "whoosh/soft", "seed": 91, "onsetMs": 0, "gainDb": -8, "lufs": -25 },
+        { "design": "step/snow", "seed": 2, "onsetMs": 95, "gainDb": 1, "lufs": -26 },
+        { "design": "step/snow", "seed": 2, "onsetMs": 402, "gainDb": -4, "lufs": -26 },
+        { "design": "gem/sparkle", "seed": 45, "onsetMs": 215, "gainDb": -1, "lufs": -19 },
+        { "design": "magic/cast", "seed": 313, "onsetMs": 65, "gainDb": -3, "lufs": -23 },
+        { "design": "success/done", "seed": 1824, "pitch": "D6", "voice": "kalimba", "onsetMs": 902, "gainDb": -1, "lufs": -24 }
+      ],
+      "processing": "The original 36.6 roll is layered with two soft snow bursts (650–4300 Hz), glockenspiel sparkles and an airy magic swell. A short kalimba note leads into the 950 ms landing. Snow repeat, glockenspiel and magic are sped up 1.15x, 1.12x and 1.28x respectively. 70 Hz high-pass and peak limiter after mixing."
+    },
+    {
+      "file": "barrel-clear.ogg",
+      "durationSeconds": 0.198,
+      "peakDbfs": -15.2,
+      "layers": [
+        { "design": "teleport/out", "seed": 1238, "onsetMs": 0, "gainDb": -1, "dur": 0.18, "lufs": -27 },
+        { "design": "shine/glint", "seed": 91, "pitch": "A6", "onsetMs": 64, "gainDb": -3, "dur": 0.14, "lufs": -30 }
+      ],
+      "processing": "The teleport is shortened 2.72x with a 180 Hz high-pass and a 46 ms fade. The glint is trimmed to 133 ms with a 650 Hz high-pass and a 98 ms fade. Mixed to fit one 210 ms exit animation."
+    },
+    {
       "file": "grid-open.ogg",
       "durationSeconds": 0.66,
       "peakDbfs": -7.2,

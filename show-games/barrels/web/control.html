@@ -1,0 +1,39 @@
+<div class="game-controls">
+  <div class="barrel-buttons" role="group" aria-label="Выкатить бочонок">
+    <button class="control" type="button" data-number="0" aria-label="Выкатить бочонок 0" disabled>0</button>
+    <button class="control" type="button" data-number="1" aria-label="Выкатить бочонок 1" disabled>1</button>
+    <button class="control" type="button" data-number="2" aria-label="Выкатить бочонок 2" disabled>2</button>
+    <button class="control" type="button" data-number="3" aria-label="Выкатить бочонок 3" disabled>3</button>
+    <button class="control" type="button" data-number="4" aria-label="Выкатить бочонок 4" disabled>4</button>
+    <button class="control" type="button" data-number="5" aria-label="Выкатить бочонок 5" disabled>5</button>
+    <button class="control" type="button" data-number="6" aria-label="Выкатить бочонок 6" disabled>6</button>
+    <button class="control" type="button" data-number="7" aria-label="Выкатить бочонок 7" disabled>7</button>
+    <button class="control" type="button" data-number="8" aria-label="Выкатить бочонок 8" disabled>8</button>
+    <button class="control" type="button" data-number="9" aria-label="Выкатить бочонок 9" disabled>9</button>
+  </div>
+  <div class="barrel-controls-footer">
+    <output class="barrel-count" aria-label="Выпавшие бочонки">0 из 4</output>
+    <button class="control barrel-clear" type="button" disabled>Очистить дисплей</button>
+  </div>
+  <details class="barrel-settings">
+    <summary>Настройки выката</summary>
+    <fieldset disabled>
+      <legend>Сторона выката</legend>
+      <div class="barrel-choices">
+        <label><input name="direction" type="radio" value="left"><span>Слева <span aria-hidden="true">→</span></span></label>
+        <label><input name="direction" type="radio" value="right" checked><span>Справа <span aria-hidden="true">←</span></span></label>
+        <label><input name="direction" type="radio" value="top"><span>Сверху <span aria-hidden="true">↓</span></span></label>
+        <label><input name="direction" type="radio" value="bottom"><span>Снизу <span aria-hidden="true">↑</span></span></label>
+      </div>
+    </fieldset>
+    <fieldset disabled>
+      <legend>Положение ряда</legend>
+      <div class="barrel-choices">
+        <label><input name="position" type="radio" value="top"><span>Вверху</span></label>
+        <label><input name="position" type="radio" value="center"><span>По центру</span></label>
+        <label><input name="position" type="radio" value="bottom" checked><span>Внизу</span></label>
+      </div>
+    </fieldset>
+  </details>
+  <p class="error barrel-error" role="alert" hidden></p>
+</div>

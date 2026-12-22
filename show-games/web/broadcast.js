@@ -16,12 +16,12 @@ export function subscribe(url, render, offline = () => {}) {
   stream.addEventListener('error', offline);
 }
 
-export function displayFeed(id, render) {
+export function displayFeed(id, render, offline) {
   if (window.parent !== window && new URLSearchParams(location.search).has('preview')) {
     window.addEventListener('message', event => {
       if (event.source === window.parent && event.origin === location.origin && event.data?.game === id) render(event.data.state);
     });
-  } else subscribe(`/${id}/events`, render);
+  } else subscribe(`/${id}/events`, render, offline);
 }
 
 export function setDisplayVisibility(placement, visible) {

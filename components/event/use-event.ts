@@ -7,7 +7,7 @@ const RETRY_DELAY_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 8_000;
 
 function readPreview() {
-  return new URLSearchParams(location.search).has('preview');
+  return window.parent !== window && new URLSearchParams(location.search).has('preview');
 }
 
 function subscribeToLocation(onChange: () => void) {
@@ -73,9 +73,13 @@ export function useEvent() {
       else void refresh();
     }
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
     void refresh();
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', refresh);
       pause();
     };
   }, [preview]);

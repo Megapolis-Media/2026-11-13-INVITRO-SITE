@@ -4,6 +4,7 @@ import {Maximize,Play,Mail} from 'lucide-react';
 import type { EventConfig, Phase } from '@/lib/event/config';
 import { facecastPlayerUrl } from '@/lib/event/facecast';
 import type Hls from 'hls.js';
+import TelevisionCabinet from './television-cabinet';
 
 type TelevisionProps = {
   config: EventConfig;
@@ -14,6 +15,7 @@ type TelevisionProps = {
 
 export default function Television({config, mode, onAudio, onGreeting}: TelevisionProps) {
   const video = useRef<HTMLVideoElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
   const [mediaError, setMediaError] = useState('');
   const live = mode === 'live';
   const url = live ? config.liveUrl : config.replayUrl;
@@ -55,16 +57,15 @@ export default function Television({config, mode, onAudio, onGreeting}: Televisi
   }, [url, player]);
 
   function fullscreen() {
-    const element = video.current as (HTMLVideoElement & {webkitEnterFullscreen?: () => void}) | null;
+    const element = (player ? screen.current : video.current) as
+      (HTMLElement & {webkitEnterFullscreen?: () => void}) | null;
     if (element?.requestFullscreen) void element.requestFullscreen().catch(() => {});
     else element?.webkitEnterFullscreen?.();
   }
 
-  return <div className="event-theatre">
-    <div className="event-tv">
-      <video className="event-tv-shell" src="/event-studio/replay-tv-loop.mp4"
-        poster="/event-studio/replay-tv-poster.webp" autoPlay muted loop playsInline aria-hidden="true"/>
-      <div className="event-tv-screen">
+  return <div className="promo-tv-stage">
+    <TelevisionCabinet phase="broadcast">
+      <div ref={screen} className="promo-tv-screen promo-tv-broadcast" aria-label={label} role="group">
         {player ? <iframe key={mode + player} src={player} title={label + ' — FaceCast'}
           allow="fullscreen; picture-in-picture" allowFullScreen onFocus={onAudio}/>
           : url ? <video key={url} ref={video} controls playsInline preload="metadata"
@@ -76,23 +77,22 @@ export default function Television({config, mode, onAudio, onGreeting}: Televisi
             <span>{live ? 'Трансляция появится здесь' : 'Запись появится после эфира'}</span>
           </div>}
       </div>
-      <span className={'event-status ' + mode}>{live ? '● ПРЯМОЙ ЭФИР' : 'ЗАПИСЬ ШОУ'}</span>
-    </div>
-    {!player && mediaError && <p role="status">{mediaError}</p>}
-    {(!player || live) && <div className="event-tv-actions">
-      {!player && <>
+    </TelevisionCabinet>
+    {!player && mediaError && <p className="tv-retry" role="status">{mediaError}</p>}
+    <div className="promo-tv-controls">
+      {!player &&
         <button data-ui-action="solid" className="ny-button" disabled={!url} onClick={() => {
           onAudio();
           void video.current?.play().catch(() => {});
         }}><Play size={18}/>{live ? 'Смотреть эфир' : 'Смотреть повтор'}</button>
-        <button data-ui-action="secondary" className="ny-text-button" disabled={!url} onClick={fullscreen}>
-          <Maximize size={18}/>На весь экран
-        </button>
-      </>}
+      }
+      <button data-ui-action="secondary" className="ny-text-button" disabled={!url} onClick={fullscreen}>
+        <Maximize size={18}/>Развернуть
+      </button>
       {live && <button data-ui-action="secondary" className="ny-text-button" onClick={onGreeting}>
         <Mail size={18}/>Привет в телешоу
       </button>}
-    </div>}
+    </div>
   </div>;
 }
 

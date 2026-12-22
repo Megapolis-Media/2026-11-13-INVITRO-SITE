@@ -36,6 +36,10 @@ export function updateSavedConfig(config: EventConfig): EventConfig {
 }
 export function activePhase(c:EventConfig,now=Date.now()):Phase{if(!c.scheduleEnabled)return c.mode;if(now>=Date.parse(c.afterAt))return 'after';if(now>=Date.parse(c.liveAt))return 'live';return 'before'}
 
+export function homeLayoutPhase(mode: Phase): 'before' | 'after' {
+  return mode === 'after' ? 'after' : 'before';
+}
+
 const LIVE_POLL_MS = 5_000;
 const FAST_POLL_WINDOW_MS = 2 * 60_000;
 

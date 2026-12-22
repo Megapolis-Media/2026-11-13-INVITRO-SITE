@@ -4,7 +4,26 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { completeGames } from '../participation/complete.mjs';
 import { prizeMatches } from '../../lib/event/drawn-ticket.ts';
+import { facecastPlayerUrl } from '../../lib/event/facecast.ts';
 const docker = process.env.INVITRO_TEST_STACK === 'compose';
+
+test('only FaceCast player links are embedded in the television', () => {
+  const player = 'https://facecast.net/w/demo-42?autoplay=0';
+  assert.equal(facecastPlayerUrl(player),player);
+  for (const url of [
+    '',
+    'https://video.example.invalid/show.m3u8',
+    'https://video.example.invalid/show.mp4',
+    'https://facecast.net/ru/support/',
+    'https://facecast.net.evil.example/w/demo',
+    'https://facecast.net@evil.example/w/demo',
+    'https://operator@facecast.net/w/demo',
+    'https://facecast.net:8443/w/demo',
+    'http://facecast.net/w/demo',
+  ]) {
+    assert.equal(facecastPlayerUrl(url),null,url);
+  }
+});
 
 test('podium uses the exact ticket and keeps suffix prizes exclusive', () => {
   const rows = ['4-876','4-867','3-867','4-767','2-117','4-687','4-678']

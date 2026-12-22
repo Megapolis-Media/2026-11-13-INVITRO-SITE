@@ -16,13 +16,14 @@ let clearing = false;
 
 function render() {
   const drawn = state?.numbers ?? [];
-  count.value = `${drawn.length} из 4`;
+  const full = state && new Set([...drawn, ...pending]).size >= state.roundLimit;
+  count.value = state ? `${drawn.length} из ${state.roundLimit}` : count.defaultValue;
   clear.disabled = !state || !drawn.length || clearing || pending.size > 0;
   for (const button of buttons) {
     const number = Number(button.dataset.number);
     const played = drawn.includes(number);
     button.toggleAttribute('data-drawn', played);
-    button.disabled = !state || played || clearing || pending.has(number);
+    button.disabled = !state || full || played || clearing || pending.has(number);
   }
   for (const field of fields) field.disabled = !state;
   for (const choice of choices) {

@@ -22,7 +22,6 @@ function roll(state, command) {
   if (command?.action !== 'roll') throw new RequestError(422, 'Неизвестная команда.');
   const { number } = command;
   if (!digits.includes(number)) throw new RequestError(422, 'Выберите цифру от 0 до 9.');
-  if (state.numbers.includes(number)) throw new RequestError(409, `Бочонок № ${number} уже выкатился.`);
   if (state.numbers.length >= roundLimit) {
     throw new RequestError(409, 'Раунд завершён. Очистите дисплей для нового розыгрыша.');
   }
@@ -33,8 +32,7 @@ function restore(state) {
   if (typeof state?.visible !== 'boolean'
     || !Number.isSafeInteger(state.generation) || state.generation < 0
     || !Array.isArray(state.numbers) || state.numbers.length > roundLimit
-    || !state.numbers.every(number => digits.includes(number))
-    || new Set(state.numbers).size !== state.numbers.length || (state.visible && !state.numbers.length)) {
+    || !state.numbers.every(number => digits.includes(number)) || (state.visible && !state.numbers.length)) {
     throw new Error('Не удалось восстановить выпавшие бочонки.');
   }
   return {
@@ -47,7 +45,7 @@ function restore(state) {
 export const barrels = {
   id: 'barrels',
   title: 'Бочонки',
-  description: 'Выкатите до четырёх шаров с цифрами от 0 до 9',
+  description: 'До четырёх шаров за раунд. Цифры можно повторять.',
   create: directory => createLiveGame(directory, {
     id: 'barrels', initial, restore, action: roll, publicState: state => ({ ...state, roundLimit }),
     canShow: state => state.numbers.length > 0,

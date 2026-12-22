@@ -1,3 +1,4 @@
+import { barrels } from './barrels/index.mjs';
 import { grid } from './grid/index.mjs';
 import { createPoll } from './questions.mjs';
 
@@ -11,7 +12,7 @@ export const staticFiles = new Map(Object.entries({
   '/cast.css': 'show-games/web/cast.css',
   '/questions-display.js': 'show-games/web/questions-display.js',
 }));
-for (const cue of ['grid-open', 'grid-reset', 'poll-question', 'poll-correct', 'poll-wrong', 'studio-in', 'studio-out']) {
+for (const cue of ['grid-open', 'grid-reset', 'poll-question', 'poll-correct', 'poll-wrong', 'studio-in', 'studio-out', 'barrel-roll']) {
   staticFiles.set(`/sounds/${cue}.ogg`, `show-games/sounds/${cue}.ogg`);
 }
 export const displayFiles = new Set(staticFiles.keys());
@@ -31,7 +32,7 @@ const poll = {
   assets: {},
 };
 
-export const mechanics = [grid, poll];
+export const mechanics = [grid, poll, barrels];
 const reservedIds = new Set(['admin', 'assets', 'display', 'display-settings']);
 
 for (const { id, control, display, assets, controlAssets = {} } of mechanics) {

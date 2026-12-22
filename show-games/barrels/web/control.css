@@ -1,0 +1,5 @@
+.barrel-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; }
+.barrel-buttons .control { font-size: 1.15rem; padding-inline: .25rem; }
+.barrel-buttons .control[data-drawn] { background: #d7f4ef; border-color: #9accc5; color: #00554e; opacity: 1; }
+.barrel-controls-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .65rem; }
+.barrel-count { color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; }

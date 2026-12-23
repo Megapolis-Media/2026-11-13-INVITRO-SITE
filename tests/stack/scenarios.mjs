@@ -1,12 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import { Writable } from 'node:stream';
+import { writeResponseBody } from '../../services/shared/response-body.mjs';
 import { randomUUID } from 'node:crypto';
 import { completeGames } from '../participation/complete.mjs';
 import { prizeMatches } from '../../lib/event/drawn-ticket.ts';
 import { facecastPlayerUrl } from '../../lib/event/facecast.ts';
 import { homeLayoutPhase } from '../../lib/event/config.ts';
 const docker = process.env.INVITRO_TEST_STACK === 'compose';
+
+test('HTTP response body errors are reported to the request handler', async () => {
+  const chunks = [];
+  const response = () => new Writable({
+    write(chunk, _encoding, done) {
+      chunks.push(chunk.toString());
+      done();
+    },
+  });
+  const isolated = new TransformStream();
+  const writer = isolated.writable.getWriter();
+  const pending = assert.rejects(writeResponseBody(isolated.readable, response()), { name: 'TimeoutError' });
+  await writer.write(new Uint8Array([97]));
+  await writer.abort(new DOMException('Fixture timeout', 'TimeoutError'));
+  await pending;
+  await writeResponseBody(new Response('next').body, response());
+  assert.deepEqual(chunks, ['a', 'next']);
+});
 
 test('the live show keeps the before-show landing page', () => {
   assert.equal(homeLayoutPhase('before'),'before');

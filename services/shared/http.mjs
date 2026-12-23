@@ -2,9 +2,9 @@ import { monitor } from '../../lib/service-metrics.mjs';
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { createServer } from 'node:http';
 import { createPool, database } from './postgres.mjs';
+import { writeResponseBody } from './response-body.mjs';
 
 export function config(name) {
   const file = process.env[`${name}_FILE`];
@@ -130,8 +130,7 @@ export function serve({ service, onPool, dbUrl, token, env, bind, port, routes, 
       const cookies = result.headers.getSetCookie();
       if (cookies.length) response.setHeader('Set-Cookie', cookies);
       response.writeHead(result.status);
-      if (result.body) await pipeline(Readable.fromWeb(result.body), response);
-      else response.end();
+      await writeResponseBody(result.body, response);
     } catch {
       console.error(JSON.stringify({ service, event: 'request_failed' }));
       if (!response.headersSent) response.writeHead(503, { Connection: 'close' }).end();

@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
+import { writeResponseBody } from '../shared/response-body.mjs';
 import { createHttpMetrics, metricsContentType } from '../../lib/observability.mjs';
 import { env } from './environment.mjs';
 import { siteFiles } from './static.mjs';
@@ -103,8 +103,7 @@ const server = createServer({ headersTimeout:5000, requestTimeout:60000 }, async
     const cookies = response.headers.getSetCookie();
     if (cookies.length) res.setHeader('Set-Cookie',cookies);
     res.writeHead(response.status);
-    if (response.body) await pipeline(Readable.fromWeb(response.body),res);
-    else res.end();
+    await writeResponseBody(response.body, res);
   } catch (error) {
     if (res.headersSent) res.destroy();
     else {
